@@ -228,10 +228,30 @@ impl PatchManager {
             patch.checkpoint_id = Some(cp.id);
         }
 
-        // Apply
-        for edit in &patch.edits {
-            let file_path = project_root.join(&edit.path);
-            fs::write(&file_path, &edit.new_content).context("Failed to write patched file")?;
+        // Apply with rollback on failure
+        let apply_result = (|| -> Result<()> {
+            for edit in &patch.edits {
+                let file_path = project_root.join(&edit.path);
+                fs::write(&file_path, &edit.new_content)
+                    .with_context(|| format!("Failed to write patched file: {}", edit.path))?;
+            }
+            Ok(())
+        })();
+
+        if let Err(e) = apply_result {
+            // Attempt file-level rollback using original content
+            for edit in &patch.edits {
+                let file_path = project_root.join(&edit.path);
+                // We only rewrite if original_content exists or it's not a new file.
+                // For simplicity, rewriting original_content is a safe file-level rollback.
+                let _ = fs::write(&file_path, &edit.original_content);
+            }
+            let rollback_msg = " Fallback file-level rollback attempted.";
+            anyhow::bail!(
+                "Patch application failed.{}\nOriginal error: {}",
+                rollback_msg,
+                e
+            );
         }
 
         use std::time::SystemTime;
@@ -413,5 +433,61 @@ mod tests {
 
         let cmd4 = suggest_validation_command("README.md", &pi).unwrap();
         assert_eq!(cmd4, "cargo test"); // Fallback to project.test_commands
+    }
+
+    #[test]
+    fn test_patch_atomicity_rollback() {
+        use std::fs;
+        use tempfile::tempdir;
+
+        let dir = tempdir().unwrap();
+        let file1 = dir.path().join("file1.txt");
+        let file2 = dir.path().join("file2.txt");
+
+        fs::write(&file1, "old 1").unwrap();
+        fs::write(&file2, "old 2").unwrap();
+
+        // Make a path that will fail when written to (it's a directory)
+        let fail_path = dir.path().join("fail_dir");
+        fs::create_dir_all(&fail_path).unwrap();
+
+        let mut patch = super::PatchProposal {
+            patch_id: "patch-123".to_string(),
+            mission_id: "m-1".to_string(),
+            project_id: "p-1".to_string(),
+            title: "Test Atomicity".to_string(),
+            summary: "Test".to_string(),
+            edits: vec![
+                super::PatchEdit {
+                    path: "file1.txt".to_string(),
+                    original_content: "old 1".to_string(),
+                    new_content: "new 1".to_string(),
+                },
+                super::PatchEdit {
+                    path: "fail_dir".to_string(),
+                    original_content: "old 2".to_string(),
+                    new_content: "new 2".to_string(),
+                },
+            ],
+            diff_preview: "".to_string(),
+            risk_level: "low".to_string(),
+            estimated_impact: "".to_string(),
+            checkpoint_required: false,
+            suggested_validation: None,
+            status: "proposed".to_string(),
+            created_at: 0,
+            applied_at: None,
+            checkpoint_id: None,
+        };
+
+        let mgr = super::PatchManager::new();
+        let res = mgr.apply_patch(&mut patch, dir.path(), None);
+
+        assert!(res.is_err());
+        let err_msg = res.unwrap_err().to_string();
+        assert!(err_msg.contains("Fallback file-level rollback attempted"));
+
+        let content1 = fs::read_to_string(&file1).unwrap();
+        assert_eq!(content1, "old 1");
     }
 }

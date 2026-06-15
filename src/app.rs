@@ -1315,13 +1315,20 @@ impl App {
                 self.push_log("[HELP] ─────────────────────────────────────────────────────────");
                 self.push_log("[HELP] Keys: Enter=send  ↑=history  Tab=complete  Ctrl+C=quit");
                 self.push_log("[HELP] Ctrl+1..9=views  Ctrl+P=palette  Ctrl+L=clear");
+                self.push_log(
+                    "[HELP] Type `/fix` to see how to propose self-correction for failures.",
+                );
                 self.push_log("[HELP] Approval: y=approve  n=deny  a=always-allow  d=always-deny");
                 true
             }
             "/fix" => {
                 self.push_log("[FIX] 🐐 GOAT SELF-CORRECTION (Phase 10.4)");
-                self.push_log("[FIX] To use self-correction, run `goat fix propose --from-validation <id>` from your normal terminal CLI.");
-                self.push_log("[FIX] Full TUI integration for /fix is planned for a later phase.");
+                self.push_log("[FIX] If your last validation failed, you can run the self-correction tool from your terminal:");
+                self.push_log("[FIX]   > goat fix propose --from-validation <id>");
+                self.push_log("[FIX] Or if you have a log file:");
+                self.push_log("[FIX]   > goat fix propose --log <path/to/log.txt>");
+                self.push_log("[FIX] NOTE: Fix proposals are currently CLI-only for safety.");
+                self.push_log("[FIX] Check your `validation_id` in the `~/.local/share/goat/reports` directory.");
                 true
             }
             "/commands" | "/cmd" => {

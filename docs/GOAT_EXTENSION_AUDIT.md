@@ -26,3 +26,4 @@ Harden the extension system by ensuring no unsafe extension can be enabled silen
 - MCP servers are NEVER auto-started.
 - Validation recipes are NEVER auto-run.
 - Skills are NEVER globally installed without explicit namespace prefixing.
+## Phase 10.7 Updates\n- `goat extension enable` clearly lists blocked permissions and required user confirmations to maintain safety bounds.

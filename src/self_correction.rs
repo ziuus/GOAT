@@ -143,6 +143,10 @@ impl SelfCorrectionManager {
         let mut capture_next = 0;
 
         for line in log_content.lines() {
+            if error_lines.len() > 50 {
+                break; // Prevent unbounded capture on spammy logs
+            }
+
             let lower = line.to_lowercase();
             if capture_next > 0 {
                 error_lines.push(line.to_string());
@@ -152,24 +156,26 @@ impl SelfCorrectionManager {
 
             if language == "Rust" && (lower.contains("error[") || lower.contains("panicked at")) {
                 error_lines.push(line.to_string());
-                capture_next = 3;
+                capture_next = 5;
             } else if language == "Python" && lower.contains("traceback (most recent call last):") {
                 error_lines.push(line.to_string());
-                capture_next = 5;
+                capture_next = 8;
             } else if lower.contains("error:")
                 || lower.contains("fail")
                 || lower.contains("exception")
             {
-                error_lines.push(line.to_string());
-                capture_next = 2;
+                if !error_lines.contains(&line.to_string()) {
+                    error_lines.push(line.to_string());
+                    capture_next = 3;
+                }
             }
         }
 
         if error_lines.is_empty() {
-            // Default: just take last 10 lines if no specific pattern found
+            // Default: just take last 15 lines if no specific pattern found
             let lines: Vec<&str> = log_content.lines().collect();
-            let start = if lines.len() > 10 {
-                lines.len() - 10
+            let start = if lines.len() > 15 {
+                lines.len() - 15
             } else {
                 0
             };

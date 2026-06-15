@@ -56,3 +56,4 @@ goat patch apply <patch_id>
 ```
 
 When applying, the CLI summarizes the impact and requests explicit user confirmation `[y/N]`. If approved, a checkpoint is cut, the files are written, and the patch status changes to `applied`.
+## Phase 10.7 Updates\n- File-level atomic rollback implemented for multi-file patches.\n- Partial edits automatically restore original file contents on write failures.

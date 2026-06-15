@@ -36,3 +36,4 @@ To prevent infinite, destructive, or costly LLM loops:
 2. **Huge Logs Blocked:** Logs over 5MB are rejected to prevent context-window overflow.
 3. **Protected Files Blocked:** If the error suggests modifying `Cargo.lock`, `package-lock.json`, etc., GOAT will abort and require manual intervention.
 4. **Validation Required:** Every attempt strictly goes back through the standard `ApprovalGate` validation workflow.
+## Phase 10.7 Updates\n- Improved TUI guidance for routing failed validations out to the CLI natively.\n- More resilient Python/Rust compiler log truncation and stdout/stderr capture handling up to 50 bounding lines.

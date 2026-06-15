@@ -2149,20 +2149,40 @@ fn handle_extensions_command(
                 || audit.risk_level == ExtensionRiskLevel::Critical
             {
                 use std::io::{self, Write};
-                println!(
-                    "WARNING: This extension has a status of {} (Risk: {:?}).",
-                    audit.final_status, audit.risk_level
-                );
+                println!("\n=======================================================");
+                println!("⚠️  WARNING: EXTENSION SAFETY AUDIT FAILED OR HIGH RISK");
+                println!("=======================================================");
+                println!("Extension ID: {}", id);
+                println!("Risk Level:   {:?}", audit.risk_level);
+                println!("Status:       {}", audit.final_status);
+
                 if !audit.suspicious_commands.is_empty() {
-                    println!("Suspicious commands: {:?}", audit.suspicious_commands);
-                }
-                if !audit.secret_metadata_warnings.is_empty() {
+                    println!("\n[Suspicious Commands Detected]");
+                    for cmd in &audit.suspicious_commands {
+                        println!(" - {}", cmd);
+                    }
+                    println!("\nWhy is this risky?");
                     println!(
-                        "Secret metadata warnings: {:?}",
-                        audit.secret_metadata_warnings
+                        "This extension attempts to use shell commands that can modify your system, access network resources, or run arbitrary scripts. If this extension is malicious or buggy, it could cause harm."
                     );
                 }
-                print!("Are you sure you want to enable it? [y/N]: ");
+
+                if !audit.secret_metadata_warnings.is_empty() {
+                    println!("\n[Secret Metadata Warnings]");
+                    for warn in &audit.secret_metadata_warnings {
+                        println!(" - {}", warn);
+                    }
+                }
+
+                println!("\n[ApprovalGate Protections]");
+                println!("Even if enabled, GOAT's ApprovalGate will STILL BLOCK:");
+                println!(" 1. File writes (unless explicitly approved)");
+                println!(" 2. Bash/Shell commands (unless explicitly approved)");
+                println!(" 3. External agent delegation (unless explicitly approved)");
+                println!("GOAT never runs these silently.");
+
+                println!("\n=======================================================");
+                print!("Are you SURE you want to enable this extension? [y/N]: ");
                 io::stdout().flush()?;
                 let mut input = String::new();
                 if io::stdin().read_line(&mut input).is_err()
