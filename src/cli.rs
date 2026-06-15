@@ -750,6 +750,7 @@ pub async fn handle_subcommand(
             handle_providers_command(config, action)?;
             Ok(true)
         }
+
         Command::Brain { action, args } => {
             let manager = crate::brain_index::BrainIndexManager::new(
                 paths.clone(),
@@ -4458,6 +4459,9 @@ fn handle_browser_command(
         .build()?;
 
     match action {
+        "plan" => {
+            println!("{}", generate_browser_plan_text());
+        }
         "workflows" => {
             let list = manager.list_workflows()?;
             println!("Browser Workflows ({}):", list.len());
@@ -4751,6 +4755,28 @@ Run `scripts/release-dry-run-alpha2.sh` to verify RC readiness.
     )
 }
 
+pub(crate) fn generate_browser_plan_text() -> &'static str {
+    "=======================================================\n\
+    🐐 GOAT Browser Automation Planning (Phase 11.0)\n\
+    =======================================================\n\
+    Status: Planning phase only. No active browser automation.\n\
+    \n\
+    Roadmap Highlights:\n\
+     - 11.1 Browser Capability Registry Models\n\
+     - 11.2 Read-only Page Fetch + Extract\n\
+     - 11.3 Screenshot + Save Page Artifacts\n\
+     - 11.4 Approval-Gated Navigation/Click/Fill\n\
+     - 11.5 Research Session Manager\n\
+     - 11.6 Deep Research Skill Pack\n\
+    \n\
+    Safety Rules (ApprovalGate):\n\
+     - Background automation without consent is blocked.\n\
+     - Autonomous logins and credentials are not stored.\n\
+     - Destructive clicks and form submissions require explicit Y/N confirmation.\n\
+    \n\
+    For full details, read docs/GOAT_BROWSER_AUTOMATION_ARCHITECTURE.md\n"
+}
+
 pub(crate) fn generate_commands_text() -> &'static str {
     r#"
 🐐 GOAT Commands by Workflow
@@ -4904,5 +4930,15 @@ mod tests {
         assert!(text.contains("START HERE:"));
         assert!(text.contains("SELF-CORRECTION:"));
         assert!(text.contains("fix            Propose a corrective patch"));
+    }
+
+    #[test]
+    fn test_browser_plan_output() {
+        let text = generate_browser_plan_text();
+        assert!(text.contains("Planning phase only. No active browser automation."));
+        assert!(text.contains("Safety Rules (ApprovalGate):"));
+        assert!(text.contains(
+            "Destructive clicks and form submissions require explicit Y/N confirmation."
+        ));
     }
 }

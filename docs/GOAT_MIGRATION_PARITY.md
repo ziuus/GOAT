@@ -35,3 +35,7 @@ This document outlines feature parity and workflow alignment when migrating to G
 ### Users from Hermes / Little Bird-style agents
 - **Readiness**: Intentionally Blocked for Safety.
 - **Status**: Unsupervised, infinite-retry agents are structurally blocked by GOAT. The max retry loop on self-correction is capped at 3, and autonomous silent mutations are rejected at the `ApprovalGate`.
+
+### Users from Browser-Automating Agents (e.g. Browser-Use, Agent-Browser)
+- **Readiness**: Planned (Phase 11).
+- **Status**: GOAT does not currently automate browsers. Users migrating from web-scraping or browser-testing AI agents will not find full functionality in Alpha 2. Phase 11 will introduce these capabilities safely, guarded by `ApprovalGate`, heavily restricting automated logins, destructive clicks, and credentials.
