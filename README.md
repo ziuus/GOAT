@@ -1,6 +1,6 @@
 <div align="center">
   <img src="./namelogo.png" alt="GOAT logo" width="420" />
-  <h1>GOAT (v0.1.0-alpha.1)</h1>
+  <h1>GOAT (v0.1.0-alpha.2)</h1>
   <p><strong>The fail-closed, local-first AI Agent OS for building, learning, and safe workflows.</strong></p>
 
   GOAT is an open-source AI agent system designed for developers who want powerful assistance without surrendering their terminal. Unlike simple CLI wrappers that blindly execute arbitrary shell scripts, GOAT insists on explicit permission, structural understanding, and safety.
