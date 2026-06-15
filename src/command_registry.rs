@@ -330,7 +330,7 @@ impl CommandRegistry {
     pub fn find(&self, name: &str) -> Option<&CommandMetadata> {
         self.commands
             .iter()
-            .find(|c| c.name == name || c.aliases.iter().any(|a| *a == name))
+            .find(|c| c.name == name || c.aliases.contains(&name))
     }
 
     /// Return the first suggestion for tab completion of a prefix.

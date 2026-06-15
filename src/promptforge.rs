@@ -5,17 +5,13 @@ use std::path::PathBuf;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum PromptForgeMode {
+    #[default]
     Mock,
     Model,
     Cli,
     Api,
-}
-
-impl Default for PromptForgeMode {
-    fn default() -> Self {
-        PromptForgeMode::Mock
-    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -258,6 +254,12 @@ pub struct PromptForgeTemplateLibrary {
     pub templates: Vec<PromptForgeTemplate>,
 }
 
+impl Default for PromptForgeTemplateLibrary {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl PromptForgeTemplateLibrary {
     pub fn new() -> Self {
         Self {
@@ -465,7 +467,7 @@ impl PromptForgeClient {
                 use crate::providers::{ModelProviderRegistry, ModelRouteRequest};
                 let mut registry =
                     ModelProviderRegistry::new(self.global_config.model_routing.clone());
-                for (_, p_cfg) in &self.global_config.providers {
+                for p_cfg in self.global_config.providers.values() {
                     registry.register(p_cfg.clone());
                 }
 
@@ -602,31 +604,31 @@ impl PromptForgeClient {
                 };
                 let _ = self.save_history(entry);
             }
-        } else if let Err(ref err) = res {
-            if self.pf_config.store_history {
-                let entry = PromptForgeHistoryEntry {
-                    id: uuid::Uuid::new_v4().to_string(),
-                    timestamp: start,
-                    agent: req.target_agent.clone(),
-                    target: req.target_format.clone(),
-                    mode: req.mode.clone(),
-                    original_prompt: req.original_prompt.clone(),
-                    refined_prompt: "".to_string(),
-                    original_score: None,
-                    refined_score: None,
-                    improvements: vec![],
-                    warnings: vec![],
-                    template: None,
-                    decision_reason: None,
-                    used_auto_refine: true,
-                    user_override: None,
-                    status: "failed".to_string(),
-                    error_if_any: Some(err.message.clone()),
-                    timeline_refs: None,
-                    brain_refs: None,
-                };
-                let _ = self.save_history(entry);
-            }
+        } else if let Err(ref err) = res
+            && self.pf_config.store_history
+        {
+            let entry = PromptForgeHistoryEntry {
+                id: uuid::Uuid::new_v4().to_string(),
+                timestamp: start,
+                agent: req.target_agent.clone(),
+                target: req.target_format.clone(),
+                mode: req.mode.clone(),
+                original_prompt: req.original_prompt.clone(),
+                refined_prompt: "".to_string(),
+                original_score: None,
+                refined_score: None,
+                improvements: vec![],
+                warnings: vec![],
+                template: None,
+                decision_reason: None,
+                used_auto_refine: true,
+                user_override: None,
+                status: "failed".to_string(),
+                error_if_any: Some(err.message.clone()),
+                timeline_refs: None,
+                brain_refs: None,
+            };
+            let _ = self.save_history(entry);
         }
 
         res

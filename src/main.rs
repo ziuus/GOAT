@@ -56,6 +56,7 @@ pub mod reports;
 pub mod research_sources;
 pub mod runtime;
 pub mod scheduler;
+pub mod self_correction;
 pub mod skill_marketplace;
 pub mod skill_researcher;
 pub mod skill_runner;
@@ -259,172 +260,172 @@ async fn run_app(
         app.handle_scheduled_jobs().await;
         app.process_active_skill().await;
 
-        if crossterm::event::poll(Duration::from_millis(50))? {
-            if let Event::Key(key) = event::read()? {
-                // ── Global exits — always active ───────────────────────────────
-                if key.code == KeyCode::Char('c') && key.modifiers.contains(KeyModifiers::CONTROL) {
-                    info!("Ctrl+C received — shutting down");
-                    app.push_log("[GOAT] Shutting down… goodbye!");
-                    terminal.draw(|f| ui::render(f, app))?;
-                    app.shutdown_mcp_servers().await;
-                    app.quit();
-                    break;
+        if crossterm::event::poll(Duration::from_millis(50))?
+            && let Event::Key(key) = event::read()?
+        {
+            // ── Global exits — always active ───────────────────────────────
+            if key.code == KeyCode::Char('c') && key.modifiers.contains(KeyModifiers::CONTROL) {
+                info!("Ctrl+C received — shutting down");
+                app.push_log("[GOAT] Shutting down… goodbye!");
+                terminal.draw(|f| ui::render(f, app))?;
+                app.shutdown_mcp_servers().await;
+                app.quit();
+                break;
+            }
+
+            // ── Approval mode: intercept y/n/a/d when prompt is pending ───
+            if app.has_pending_approval() {
+                match key.code {
+                    KeyCode::Char(c) if matches!(c, 'y' | 'n' | 'a' | 'd') => {
+                        terminal.draw(|f| ui::render(f, app))?;
+                        app.resolve_approval(c).await;
+                    }
+                    KeyCode::Esc => {
+                        terminal.draw(|f| ui::render(f, app))?;
+                        app.resolve_approval('n').await;
+                    }
+                    _ => {}
                 }
-
-                // ── Approval mode: intercept y/n/a/d when prompt is pending ───
-                if app.has_pending_approval() {
-                    match key.code {
-                        KeyCode::Char(c) if matches!(c, 'y' | 'n' | 'a' | 'd') => {
+            } else {
+                // ── Normal input handling — always-active composer ─────────
+                match key.code {
+                    KeyCode::Enter => {
+                        // If there are suggestions and user presses Enter,
+                        // only submit if input is a complete command or not a slash prefix.
+                        let msg = app.input.trim().to_string();
+                        if !msg.is_empty() {
+                            app.cmd_suggestions.clear();
+                            app.commit_to_history(&msg);
+                            app.input.clear();
+                            app.scroll_to_bottom();
+                            info!(length = msg.len(), "submitting user input");
                             terminal.draw(|f| ui::render(f, app))?;
-                            app.resolve_approval(c).await;
+                            app.handle_user_input(msg).await;
                         }
-                        KeyCode::Esc => {
-                            terminal.draw(|f| ui::render(f, app))?;
-                            app.resolve_approval('n').await;
-                        }
-                        _ => {}
                     }
-                } else {
-                    // ── Normal input handling — always-active composer ─────────
-                    match key.code {
-                        KeyCode::Enter => {
-                            // If there are suggestions and user presses Enter,
-                            // only submit if input is a complete command or not a slash prefix.
-                            let msg = app.input.trim().to_string();
-                            if !msg.is_empty() {
-                                app.cmd_suggestions.clear();
-                                app.commit_to_history(&msg);
-                                app.input.clear();
-                                app.scroll_to_bottom();
-                                info!(length = msg.len(), "submitting user input");
-                                terminal.draw(|f| ui::render(f, app))?;
-                                app.handle_user_input(msg).await;
-                            }
-                        }
 
-                        KeyCode::Esc => {
-                            if !app.cmd_suggestions.is_empty() {
-                                // Esc closes suggestions without clearing input
-                                app.cmd_suggestions.clear();
-                            } else if !app.input.is_empty() {
-                                app.input.clear();
-                                app.update_suggestions();
-                            } else {
-                                app.scroll_to_bottom();
-                            }
-                        }
-
-                        // Tab — complete the selected or first suggestion
-                        KeyCode::Tab => {
-                            app.complete_suggestion();
+                    KeyCode::Esc => {
+                        if !app.cmd_suggestions.is_empty() {
+                            // Esc closes suggestions without clearing input
+                            app.cmd_suggestions.clear();
+                        } else if !app.input.is_empty() {
+                            app.input.clear();
                             app.update_suggestions();
+                        } else {
+                            app.scroll_to_bottom();
                         }
-
-                        // ↑ / ↓ — suggestion navigation when popup is open;
-                        // input history when input non-empty; log scroll when input is empty.
-                        KeyCode::Up => {
-                            if !app.cmd_suggestions.is_empty() {
-                                app.suggestion_up();
-                            } else if !app.input.is_empty() || app.history_idx.is_some() {
-                                app.history_up();
-                            } else {
-                                app.scroll_up(1);
-                            }
-                        }
-                        KeyCode::Down => {
-                            if !app.cmd_suggestions.is_empty() {
-                                app.suggestion_down();
-                            } else if app.history_idx.is_some() {
-                                app.history_down();
-                            } else {
-                                app.scroll_down(1);
-                            }
-                        }
-                        KeyCode::PageUp => app.scroll_up(10),
-                        KeyCode::PageDown => app.scroll_down(10),
-                        KeyCode::Home => app.scroll_up(usize::MAX),
-                        KeyCode::End => app.scroll_to_bottom(),
-
-                        // Ctrl+L — clear log (same as /clear)
-                        KeyCode::Char('l') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-                            let _ = app.handle_slash_command("/clear").await;
-                        }
-
-                        // View shortcuts
-                        KeyCode::Char('1') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-                            let _ = app.handle_slash_command("/view chat").await;
-                        }
-                        KeyCode::Char('2') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-                            let _ = app.handle_slash_command("/view tasks").await;
-                        }
-                        KeyCode::Char('3') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-                            let _ = app.handle_slash_command("/view repo").await;
-                        }
-                        KeyCode::Char('4') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-                            let _ = app.handle_slash_command("/view patches").await;
-                        }
-                        KeyCode::Char('5') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-                            let _ = app.handle_slash_command("/view tools").await;
-                        }
-                        KeyCode::Char('6') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-                            let _ = app.handle_slash_command("/view memory").await;
-                        }
-                        KeyCode::Char('7') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-                            let _ = app.handle_slash_command("/view skills").await;
-                        }
-                        KeyCode::Char('8') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-                            let _ = app.handle_slash_command("/view subagents").await;
-                        }
-                        KeyCode::Char('9') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-                            let _ = app.handle_slash_command("/view external").await;
-                        }
-
-                        // Command Palette
-                        KeyCode::Char('p') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-                            let _ = app.handle_slash_command("/palette").await;
-                        }
-
-                        // Phase 3.2: Layout shortcuts
-                        // Ctrl+B — toggle sidebar (in dashboard mode)
-                        KeyCode::Char('b') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-                            app.sidebar_visible = !app.sidebar_visible;
-                            let state = if app.sidebar_visible {
-                                "visible"
-                            } else {
-                                "hidden"
-                            };
-                            app.push_log(format!("[SYSTEM] Sidebar {}", state));
-                        }
-                        // Ctrl+R — toggle context panel (in dashboard mode)
-                        KeyCode::Char('r') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-                            app.context_visible = !app.context_visible;
-                            let state = if app.context_visible {
-                                "visible"
-                            } else {
-                                "hidden"
-                            };
-                            app.push_log(format!("[SYSTEM] Context panel {}", state));
-                        }
-                        // Ctrl+F — switch to Focus layout
-                        KeyCode::Char('f') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-                            let _ = app.handle_slash_command("/layout focus").await;
-                        }
-                        // Ctrl+D — switch to Dashboard layout
-                        KeyCode::Char('d') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-                            let _ = app.handle_slash_command("/layout dashboard").await;
-                        }
-
-                        KeyCode::Char(c) => {
-                            app.input.push(c);
-                            app.update_suggestions();
-                        }
-                        KeyCode::Backspace => {
-                            app.input.pop();
-                            app.update_suggestions();
-                        }
-
-                        _ => {}
                     }
+
+                    // Tab — complete the selected or first suggestion
+                    KeyCode::Tab => {
+                        app.complete_suggestion();
+                        app.update_suggestions();
+                    }
+
+                    // ↑ / ↓ — suggestion navigation when popup is open;
+                    // input history when input non-empty; log scroll when input is empty.
+                    KeyCode::Up => {
+                        if !app.cmd_suggestions.is_empty() {
+                            app.suggestion_up();
+                        } else if !app.input.is_empty() || app.history_idx.is_some() {
+                            app.history_up();
+                        } else {
+                            app.scroll_up(1);
+                        }
+                    }
+                    KeyCode::Down => {
+                        if !app.cmd_suggestions.is_empty() {
+                            app.suggestion_down();
+                        } else if app.history_idx.is_some() {
+                            app.history_down();
+                        } else {
+                            app.scroll_down(1);
+                        }
+                    }
+                    KeyCode::PageUp => app.scroll_up(10),
+                    KeyCode::PageDown => app.scroll_down(10),
+                    KeyCode::Home => app.scroll_up(usize::MAX),
+                    KeyCode::End => app.scroll_to_bottom(),
+
+                    // Ctrl+L — clear log (same as /clear)
+                    KeyCode::Char('l') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                        let _ = app.handle_slash_command("/clear").await;
+                    }
+
+                    // View shortcuts
+                    KeyCode::Char('1') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                        let _ = app.handle_slash_command("/view chat").await;
+                    }
+                    KeyCode::Char('2') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                        let _ = app.handle_slash_command("/view tasks").await;
+                    }
+                    KeyCode::Char('3') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                        let _ = app.handle_slash_command("/view repo").await;
+                    }
+                    KeyCode::Char('4') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                        let _ = app.handle_slash_command("/view patches").await;
+                    }
+                    KeyCode::Char('5') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                        let _ = app.handle_slash_command("/view tools").await;
+                    }
+                    KeyCode::Char('6') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                        let _ = app.handle_slash_command("/view memory").await;
+                    }
+                    KeyCode::Char('7') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                        let _ = app.handle_slash_command("/view skills").await;
+                    }
+                    KeyCode::Char('8') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                        let _ = app.handle_slash_command("/view subagents").await;
+                    }
+                    KeyCode::Char('9') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                        let _ = app.handle_slash_command("/view external").await;
+                    }
+
+                    // Command Palette
+                    KeyCode::Char('p') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                        let _ = app.handle_slash_command("/palette").await;
+                    }
+
+                    // Phase 3.2: Layout shortcuts
+                    // Ctrl+B — toggle sidebar (in dashboard mode)
+                    KeyCode::Char('b') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                        app.sidebar_visible = !app.sidebar_visible;
+                        let state = if app.sidebar_visible {
+                            "visible"
+                        } else {
+                            "hidden"
+                        };
+                        app.push_log(format!("[SYSTEM] Sidebar {}", state));
+                    }
+                    // Ctrl+R — toggle context panel (in dashboard mode)
+                    KeyCode::Char('r') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                        app.context_visible = !app.context_visible;
+                        let state = if app.context_visible {
+                            "visible"
+                        } else {
+                            "hidden"
+                        };
+                        app.push_log(format!("[SYSTEM] Context panel {}", state));
+                    }
+                    // Ctrl+F — switch to Focus layout
+                    KeyCode::Char('f') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                        let _ = app.handle_slash_command("/layout focus").await;
+                    }
+                    // Ctrl+D — switch to Dashboard layout
+                    KeyCode::Char('d') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                        let _ = app.handle_slash_command("/layout dashboard").await;
+                    }
+
+                    KeyCode::Char(c) => {
+                        app.input.push(c);
+                        app.update_suggestions();
+                    }
+                    KeyCode::Backspace => {
+                        app.input.pop();
+                        app.update_suggestions();
+                    }
+
+                    _ => {}
                 }
             }
         }

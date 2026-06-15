@@ -92,7 +92,7 @@ impl<'a> BrainContextPackBuilder<'a> {
 
         let start = std::time::Instant::now();
         let results = self.manager.search(&sq).await?;
-        let elapsed = start.elapsed();
+        let _elapsed = start.elapsed();
 
         let mut items = Vec::new();
         let mut current_chars = 0;

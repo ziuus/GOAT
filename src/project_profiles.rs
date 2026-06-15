@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
+#[derive(Default)]
 pub enum ProjectProfileKind {
     RustCli,
     RustTauri,
@@ -11,32 +12,16 @@ pub enum ProjectProfileKind {
     NodeBackend,
     MobileApp,
     DocsSite,
+    #[default]
     Unknown,
 }
 
-impl Default for ProjectProfileKind {
-    fn default() -> Self {
-        ProjectProfileKind::Unknown
-    }
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize, Default)]
 pub struct ProjectSetupChecklist {
     pub github_linked: bool,
     pub mcp_tools_configured: bool,
     pub index_built: bool,
     pub environment_variables_set: bool,
-}
-
-impl Default for ProjectSetupChecklist {
-    fn default() -> Self {
-        Self {
-            github_linked: false,
-            mcp_tools_configured: false,
-            index_built: false,
-            environment_variables_set: false,
-        }
-    }
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]

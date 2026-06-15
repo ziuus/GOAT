@@ -1,15 +1,10 @@
 use std::time::SystemTime;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub enum AgentMode {
     Plan,
+    #[default]
     Act,
-}
-
-impl Default for AgentMode {
-    fn default() -> Self {
-        AgentMode::Act
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -98,8 +93,6 @@ impl WorkflowState {
         self.patches.clear();
     }
 }
-use crate::approval::{ApprovalRequest, RiskLevel};
-use crate::runtime::GoatRuntime;
 
 pub fn handle_mode_command(workflow: &mut WorkflowState, args: &[&str]) -> Vec<String> {
     let mut logs = Vec::new();
@@ -197,7 +190,7 @@ pub fn handle_patch_command(workflow: &mut WorkflowState, args: &[&str]) -> Vec<
                 logs.push(format!("[PATCH] Showing patch {}:", id));
                 logs.push(format!("[PATCH] File: {}", patch.file_path));
                 for line in patch.unified_diff.lines() {
-                    logs.push(format!("{}", line));
+                    logs.push(line.to_string());
                 }
             } else {
                 logs.push(format!("[PATCH] Patch {} not found.", id));

@@ -270,7 +270,7 @@ impl GoatRuntime {
         );
         external_agent_manager.detect_all(&config);
 
-        let mut extension_registry = crate::extensions::ExtensionManager::new(&paths.data_dir)
+        let extension_registry = crate::extensions::ExtensionManager::new(&paths.data_dir)
             .unwrap_or_else(|_| {
                 crate::extensions::ExtensionManager::new(std::path::Path::new("/tmp")).unwrap()
             });
@@ -299,7 +299,7 @@ impl GoatRuntime {
             brain,
             llm_router,
             profile_registry,
-            swarm_router: SwarmRouter::default(),
+            swarm_router: SwarmRouter,
             approval_gate: ApprovalGate::with_profile(config.approval.profile.clone()),
             mcp_manager: McpManager::new(),
             mcp_runtime: {
@@ -372,12 +372,12 @@ impl GoatRuntime {
 
         // Handle stopped servers
         let running_names = self.mcp_manager.running_servers();
-        for mut mrs in self.mcp_runtime.list_all_mut() {
-            if !running_names.contains(&mrs.name) {
-                if mrs.state == crate::mcp_runtime::McpServerState::Running {
-                    mrs.state = crate::mcp_runtime::McpServerState::Stopped;
-                    mrs.pid = None;
-                }
+        for mrs in self.mcp_runtime.list_all_mut() {
+            if !running_names.contains(&mrs.name)
+                && mrs.state == crate::mcp_runtime::McpServerState::Running
+            {
+                mrs.state = crate::mcp_runtime::McpServerState::Stopped;
+                mrs.pid = None;
             }
         }
     }

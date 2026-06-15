@@ -1,11 +1,10 @@
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::SystemTime;
-use tokio::io::{AsyncReadExt, BufReader};
+use tokio::io::AsyncReadExt;
 use tokio::process::Command;
 use uuid::Uuid;
 
@@ -57,6 +56,12 @@ pub struct ValidationResult {
 #[derive(Clone)]
 pub struct ValidationManager {
     base_dir: PathBuf,
+}
+
+impl Default for ValidationManager {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl ValidationManager {
@@ -196,12 +201,11 @@ impl ValidationManager {
         for entry in fs::read_dir(&self.base_dir)? {
             let entry = entry?;
             let path = entry.path();
-            if path.extension().and_then(|s| s.to_str()) == Some("json") {
-                if let Ok(data) = fs::read_to_string(&path) {
-                    if let Ok(val) = serde_json::from_str::<ValidationResult>(&data) {
-                        items.push(val);
-                    }
-                }
+            if path.extension().and_then(|s| s.to_str()) == Some("json")
+                && let Ok(data) = fs::read_to_string(&path)
+                && let Ok(val) = serde_json::from_str::<ValidationResult>(&data)
+            {
+                items.push(val);
             }
         }
         items.sort_by(|a, b| b.started_at.unwrap_or(0).cmp(&a.started_at.unwrap_or(0)));
@@ -257,13 +261,13 @@ impl ValidationManager {
             working_directory: Some(val.working_directory.to_string_lossy().to_string()),
         };
 
-        let (pending, rx) = approval_queue.add(req, "validation").await;
+        let (_pending, rx) = approval_queue.add(req, "validation").await;
 
         let decision = rx.await.unwrap_or('n');
 
         if decision != 'y' && decision != 'a' {
             val.status = ValidationStatus::Cancelled;
-            val.summary = Some(format!("Approval denied"));
+            val.summary = Some("Approval denied".to_string());
             self.save_validation(&val)?;
             bail!("Validation denied");
         }
@@ -339,8 +343,8 @@ impl ValidationManager {
                     val.status = ValidationStatus::Failed;
                     val.summary = Some("Command failed with errors".to_string());
                     val.suggested_next_action = Some(format!(
-                        "Check logs and fix errors in {}",
-                        val.working_directory.display()
+                        "Validation failed. Run: goat fix propose --from-validation {}",
+                        val.validation_id
                     ));
                 }
             }

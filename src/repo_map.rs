@@ -846,44 +846,44 @@ impl ProjectCommands {
 
         // Node.js — parse package.json scripts
         if root.join("package.json").exists() {
-            if let Ok(content) = fs::read_to_string(root.join("package.json")) {
-                if let Ok(json) = serde_json::from_str::<serde_json::Value>(&content) {
-                    let scripts = json
-                        .get("scripts")
-                        .and_then(|s| s.as_object())
-                        .cloned()
-                        .unwrap_or_default();
+            if let Ok(content) = fs::read_to_string(root.join("package.json"))
+                && let Ok(json) = serde_json::from_str::<serde_json::Value>(&content)
+            {
+                let scripts = json
+                    .get("scripts")
+                    .and_then(|s| s.as_object())
+                    .cloned()
+                    .unwrap_or_default();
 
-                    let runner = if root.join("pnpm-lock.yaml").exists() {
-                        "pnpm"
-                    } else if root.join("yarn.lock").exists() {
-                        "yarn"
+                let runner = if root.join("pnpm-lock.yaml").exists() {
+                    "pnpm"
+                } else if root.join("yarn.lock").exists() {
+                    "yarn"
+                } else {
+                    "npm"
+                };
+
+                if scripts.contains_key("typecheck") {
+                    cmds.check = Some(format!("{} run typecheck", runner));
+                } else if scripts.contains_key("build") {
+                    cmds.check = Some(format!("{} run build", runner));
+                }
+                if scripts.contains_key("test") {
+                    cmds.test = Some(format!("{} run test", runner));
+                }
+                if scripts.contains_key("lint") {
+                    cmds.lint = Some(format!("{} run lint", runner));
+                }
+                if scripts.contains_key("format") || scripts.contains_key("fmt") {
+                    let key = if scripts.contains_key("format") {
+                        "format"
                     } else {
-                        "npm"
+                        "fmt"
                     };
-
-                    if scripts.contains_key("typecheck") {
-                        cmds.check = Some(format!("{} run typecheck", runner));
-                    } else if scripts.contains_key("build") {
-                        cmds.check = Some(format!("{} run build", runner));
-                    }
-                    if scripts.contains_key("test") {
-                        cmds.test = Some(format!("{} run test", runner));
-                    }
-                    if scripts.contains_key("lint") {
-                        cmds.lint = Some(format!("{} run lint", runner));
-                    }
-                    if scripts.contains_key("format") || scripts.contains_key("fmt") {
-                        let key = if scripts.contains_key("format") {
-                            "format"
-                        } else {
-                            "fmt"
-                        };
-                        cmds.format = Some(format!("{} run {}", runner, key));
-                    }
-                    if scripts.contains_key("build") {
-                        cmds.build = Some(format!("{} run build", runner));
-                    }
+                    cmds.format = Some(format!("{} run {}", runner, key));
+                }
+                if scripts.contains_key("build") {
+                    cmds.build = Some(format!("{} run build", runner));
                 }
             }
             return cmds;

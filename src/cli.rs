@@ -253,6 +253,17 @@ pub enum Command {
         mission: Option<String>,
     },
 
+    /// Automatic failure summarization and self-correction.
+    #[command(name = "fix")]
+    Fix {
+        /// Action to perform: propose
+        #[arg(default_value = "propose")]
+        action: String,
+        /// From validation ID
+        #[arg(long = "from-validation")]
+        from_validation: Option<String>,
+    },
+
     /// Mission Control workspace operations.
     #[command(name = "mission")]
     Mission {
@@ -662,6 +673,19 @@ Try: $ goat migrate-from claude-code
                         detail: "Capability registry file not found. Run 'goat extension install' or manually register.".to_string(),
                     });
                 }
+                // Installed / Enabled count + Audit hint
+                if let Ok(manager) = crate::extensions::ExtensionManager::new(&paths.data_dir) {
+                    let all = manager.list();
+                    let enabled_count = all
+                        .iter()
+                        .filter(|e| e.status == crate::extensions::ExtensionStatus::Enabled)
+                        .count();
+                    checks.push(crate::paths::DoctorCheck {
+                        status: crate::paths::DoctorStatus::Info,
+                        label: "Alpha: Extensions".to_string(),
+                        detail: format!("{} installed, {} enabled. Run 'goat extension audit-all' for safety checks.", all.len(), enabled_count),
+                    });
+                }
 
                 // Current approval profile
                 checks.push(crate::paths::DoctorCheck {
@@ -1004,32 +1028,32 @@ Run `goat <command> --help` for details on any command.
             Ok(true)
         }
         Command::Extensions { action, args } => {
-            handle_extensions_command(paths, config, &action, &args)?;
+            handle_extensions_command(paths, config, action, args)?;
             Ok(true)
         }
         Command::Browser { action, args } => {
-            handle_browser_command(paths, config, &action, &args)?;
+            handle_browser_command(paths, config, action, args)?;
             Ok(true)
         }
         Command::Builder { action, args } => {
-            handle_builder_command(paths, config, &action, &args)?;
+            handle_builder_command(paths, config, action, args)?;
             Ok(true)
         }
         Command::Researcher { action, args } => {
-            handle_researcher_command(paths, config, &action, &args)?;
+            handle_researcher_command(paths, config, action, args)?;
             Ok(true)
         }
 
         Command::Tools { action, arg } => {
-            handle_tools_command(paths, config, &action, arg.as_deref())?;
+            handle_tools_command(paths, config, action, arg.as_deref())?;
             Ok(true)
         }
         Command::Approval { action, args } => {
-            handle_approval_command(paths, config, &action, args)?;
+            handle_approval_command(paths, config, action, args)?;
             Ok(true)
         }
         Command::Subagents { action, arg } => {
-            handle_subagents_command(paths, config, &action, arg.as_deref())?;
+            handle_subagents_command(paths, config, action, arg.as_deref())?;
             Ok(true)
         }
         Command::AskAgent { name, task } => {
@@ -1040,7 +1064,7 @@ Run `goat <command> --help` for details on any command.
                 false,
                 None,
             );
-            handle_ask_agent_command(&name, &task, &rt).await?;
+            handle_ask_agent_command(name, task, &rt).await?;
             Ok(true)
         }
         Command::Agent {
@@ -1058,7 +1082,7 @@ Run `goat <command> --help` for details on any command.
             );
             handle_agent_command(
                 rt,
-                &action,
+                action,
                 arg.as_deref(),
                 prompt.as_deref(),
                 mission.as_deref(),
@@ -1070,15 +1094,15 @@ Run `goat <command> --help` for details on any command.
             Ok(true)
         }
         Command::Hooks { action, arg } => {
-            handle_hooks_command(paths, config, &action, arg.as_deref())?;
+            handle_hooks_command(paths, config, action, arg.as_deref())?;
             Ok(true)
         }
         Command::Schedule { action, args } => {
-            handle_schedule_command(paths, config, &action, &args)?;
+            handle_schedule_command(paths, config, action, args)?;
             Ok(true)
         }
         Command::Jobs { action, arg } => {
-            handle_jobs_command(paths, config, &action, arg.as_deref())?;
+            handle_jobs_command(paths, config, action, arg.as_deref())?;
             Ok(true)
         }
         Command::Mission { action, args } => {
@@ -1182,7 +1206,7 @@ Run `goat <command> --help` for details on any command.
                 }
             } else if action == "show" {
                 if let Some(id) = arg {
-                    match analyzer.get_analysis(&id) {
+                    match analyzer.get_analysis(id) {
                         Ok(a) => {
                             println!("Analysis ID: {}", a.analysis_id);
                             println!("Title: {}", a.title);
@@ -1212,7 +1236,7 @@ Run `goat <command> --help` for details on any command.
                 if src == "patch" {
                     if let Some(id) = arg {
                         let patch_manager = crate::patch_manager::PatchManager::new();
-                        if let Some(patch) = patch_manager.get_patch(&id) {
+                        if let Some(patch) = patch_manager.get_patch(id) {
                             match analyzer.analyze_patch(&patch) {
                                 Ok(a) => println!(
                                     "Patch analyzed successfully. ID: {} | Risk: {:?}",
@@ -1252,7 +1276,7 @@ Run `goat <command> --help` for details on any command.
                             paths.external_agent_audit_log_file.clone(),
                             paths.data_dir.clone(),
                         );
-                        if let Some(run) = em.get_run(&id) {
+                        if let Some(run) = em.get_run(id) {
                             match analyzer.analyze_agent_run(&run) {
                                 Ok(a) => println!(
                                     "Agent run analyzed successfully. ID: {} | Risk: {:?}",
@@ -1428,7 +1452,7 @@ Run `goat <command> --help` for details on any command.
                                                     let mut parts = cmd.split_whitespace();
                                                     if let Some(prog) = parts.next() {
                                                         let args: Vec<&str> = parts.collect();
-                                                        let mut child =
+                                                        let child =
                                                             std::process::Command::new(prog)
                                                                 .args(args)
                                                                 .current_dir(&project.root_path)
@@ -1464,7 +1488,7 @@ Run `goat <command> --help` for details on any command.
             }
             Ok(true)
         }
-        Command::CheckpointCmd { action, args } => {
+        Command::CheckpointCmd { action, args: _ } => {
             let cp_mgr = crate::checkpoint::CheckpointManager::new(
                 &crate::paths::GoatPaths::resolve().unwrap().data_dir,
             );
@@ -1507,7 +1531,7 @@ Run `goat <command> --help` for details on any command.
             if let Some(recipe_id) = recipe {
                 let adapter =
                     crate::capability_runtime::CapabilityRuntimeAdapter::new(paths.clone());
-                match adapter.prepare(&recipe_id) {
+                match adapter.prepare(recipe_id) {
                     Ok(prep) => {
                         if !prep.safe_to_invoke {
                             println!("✗ Validation recipe '{}' is NOT safe to run:", recipe_id);
@@ -1524,7 +1548,7 @@ Run `goat <command> --help` for details on any command.
                         let reg =
                             crate::capability_registry::CapabilityRegistry::new(&paths.data_dir)
                                 .unwrap();
-                        if let Some(cap) = reg.get(&recipe_id) {
+                        if let Some(cap) = reg.get(recipe_id) {
                             if !matches!(
                                 cap.capability_type,
                                 crate::capability_registry::CapabilityType::ValidationRecipe
@@ -1634,7 +1658,7 @@ Run `goat <command> --help` for details on any command.
             };
 
             if let Some(project) = pi_mgr.get_project(&pid) {
-                let mut cmds = val_mgr.generate_commands(&project);
+                let cmds = val_mgr.generate_commands(&project);
                 if cmds.is_empty() {
                     println!("No validation commands detected for project: {}", pid);
                 } else {
@@ -1787,6 +1811,16 @@ Run `goat <command> --help` for details on any command.
             }
             Ok(true)
         }
+        Command::Fix {
+            action,
+            from_validation,
+        } => {
+            println!(
+                "Fix command not yet implemented. Action: {}, Validation: {:?}",
+                action, from_validation
+            );
+            Ok(true)
+        }
     }
 }
 
@@ -1816,8 +1850,8 @@ fn handle_sessions_command(paths: &crate::paths::GoatPaths) -> anyhow::Result<()
     println!("Sessions ({}):", records.len());
     println!("{}", "─".repeat(78));
     println!(
-        "  {:<10}  {:<5}  {:<20}  {:<20}  {}",
-        "ID", "Type", "Created", "Updated", "Title"
+        "  {:<10}  {:<5}  {:<20}  {:<20}  Title",
+        "ID", "Type", "Created", "Updated"
     );
     println!("{}", "─".repeat(78));
     for rec in &records {
@@ -1859,17 +1893,17 @@ async fn handle_seed_demo_command(
     let learner_goals = prime_dir.join("learner").join("goals.jsonl");
     let learner_roadmaps = prime_dir.join("learner").join("roadmaps.jsonl");
     let promptforge_hist = paths.data_dir.join("promptforge").join("history.jsonl");
-    let reports_dir = paths.data_dir.join("reports");
+    let _reports_dir = paths.data_dir.join("reports");
 
     if clear {
         println!("Clearing existing demo data...");
         let clear_jsonl = |path: &std::path::PathBuf| {
-            if path.exists() {
-                if let Ok(content) = fs::read_to_string(path) {
-                    let filtered: Vec<&str> =
-                        content.lines().filter(|l| !l.contains("[DEMO]")).collect();
-                    let _ = fs::write(path, filtered.join("\n"));
-                }
+            if path.exists()
+                && let Ok(content) = fs::read_to_string(path)
+            {
+                let filtered: Vec<&str> =
+                    content.lines().filter(|l| !l.contains("[DEMO]")).collect();
+                let _ = fs::write(path, filtered.join("\n"));
             }
         };
         clear_jsonl(&cofounder_file);
@@ -1894,13 +1928,13 @@ async fn handle_seed_demo_command(
 
         // Seed Learner
         println!("Seeding Learner goals...");
-        if let Ok(learner) = crate::agents::learner::LearnerAgent::new() {
-            if let Ok(goal) = learner.create_goal(
+        if let Ok(learner) = crate::agents::learner::LearnerAgent::new()
+            && let Ok(goal) = learner.create_goal(
                 "[DEMO] Master Rust Concurrency",
                 crate::agents::learner::LearningDomain::Rust,
-            ) {
-                let _ = learner.create_roadmap(&goal.id);
-            }
+            )
+        {
+            let _ = learner.create_roadmap(&goal.id);
         }
 
         // Seed Reports
@@ -1960,7 +1994,7 @@ fn handle_new_session_command(paths: &crate::paths::GoatPaths) -> anyhow::Result
 
 fn handle_extensions_command(
     paths: &crate::paths::GoatPaths,
-    config: &crate::config::Config,
+    _config: &crate::config::Config,
     action: &str,
     args: &[String],
 ) -> anyhow::Result<()> {
@@ -2077,27 +2111,53 @@ fn handle_extensions_command(
                 return Ok(());
             }
             let id = &args[0];
-            if let Some(entry) = manager.get(id) {
-                let risk = &entry.manifest.extension.risk_level;
-                if risk == &ExtensionRiskLevel::High || risk == &ExtensionRiskLevel::Critical {
-                    use std::io::{self, Write};
-                    println!("WARNING: This extension has a risk level of {:?}.", risk);
-                    print!("Are you sure you want to enable it? [y/N]: ");
-                    io::stdout().flush()?;
-                    let mut input = String::new();
-                    if !io::stdin().read_line(&mut input).is_ok()
-                        || !input.trim().eq_ignore_ascii_case("y")
-                    {
-                        println!("Enable cancelled.");
-                        return Ok(());
-                    }
+
+            // Run audit before enable
+            let audit = match manager.audit(id) {
+                Ok(a) => a,
+                Err(e) => {
+                    println!("Error auditing extension: {}", e);
+                    return Ok(());
                 }
-                match manager.enable(id) {
-                    Ok(_) => println!("Successfully enabled {}.", id),
-                    Err(e) => println!("Error enabling: {}", e),
+            };
+
+            if audit.final_status == "invalid" {
+                println!("ERROR: Extension is INVALID and cannot be enabled.");
+                return Ok(());
+            }
+
+            if audit.final_status == "warning"
+                || audit.risk_level == ExtensionRiskLevel::High
+                || audit.risk_level == ExtensionRiskLevel::Critical
+            {
+                use std::io::{self, Write};
+                println!(
+                    "WARNING: This extension has a status of {} (Risk: {:?}).",
+                    audit.final_status, audit.risk_level
+                );
+                if !audit.suspicious_commands.is_empty() {
+                    println!("Suspicious commands: {:?}", audit.suspicious_commands);
                 }
-            } else {
-                println!("Extension not found: {}", id);
+                if !audit.secret_metadata_warnings.is_empty() {
+                    println!(
+                        "Secret metadata warnings: {:?}",
+                        audit.secret_metadata_warnings
+                    );
+                }
+                print!("Are you sure you want to enable it? [y/N]: ");
+                io::stdout().flush()?;
+                let mut input = String::new();
+                if io::stdin().read_line(&mut input).is_err()
+                    || !input.trim().eq_ignore_ascii_case("y")
+                {
+                    println!("Enable cancelled.");
+                    return Ok(());
+                }
+            }
+
+            match manager.enable(id) {
+                Ok(_) => println!("Successfully enabled {}.", id),
+                Err(e) => println!("Error enabling: {}", e),
             }
         }
         "disable" => {
@@ -2162,8 +2222,8 @@ fn handle_tools_command(
             println!("GOAT Tool Registry ({} tools)", registry.list_all().len());
             println!("{:-<80}", "");
             println!(
-                "{:<20} | {:<15} | {:<10} | {:<10} | {}",
-                "Name", "Category", "Risk", "Approval", "Permission"
+                "{:<20} | {:<15} | {:<10} | {:<10} | Permission",
+                "Name", "Category", "Risk", "Approval"
             );
             println!("{:-<80}", "");
 
@@ -2242,23 +2302,22 @@ fn handle_tools_command(
                     let mut found = false;
                     if let Ok(cap_reg) =
                         crate::capability_registry::CapabilityRegistry::new(&paths.data_dir)
+                        && let Some(cap) = cap_reg.get(name)
                     {
-                        if let Some(cap) = cap_reg.get(name) {
-                            println!("Capability ID: {}", cap.id);
-                            println!("Name: {}", cap.name);
-                            println!("Type: {:?}", cap.capability_type);
-                            println!("Source: {:?}", cap.source);
-                            println!("Risk Level: {}", cap.risk_level);
-                            println!("Enabled: {}", cap.enabled);
-                            println!("Discovered At: {}", cap.discovered_at);
-                            println!("Description: {}", cap.description);
-                            println!("Required Permissions: {:?}", cap.required_permissions);
-                            println!(
-                                "Metadata:\n{}",
-                                serde_json::to_string_pretty(&cap.metadata).unwrap_or_default()
-                            );
-                            found = true;
-                        }
+                        println!("Capability ID: {}", cap.id);
+                        println!("Name: {}", cap.name);
+                        println!("Type: {:?}", cap.capability_type);
+                        println!("Source: {:?}", cap.source);
+                        println!("Risk Level: {}", cap.risk_level);
+                        println!("Enabled: {}", cap.enabled);
+                        println!("Discovered At: {}", cap.discovered_at);
+                        println!("Description: {}", cap.description);
+                        println!("Required Permissions: {:?}", cap.required_permissions);
+                        println!(
+                            "Metadata:\n{}",
+                            serde_json::to_string_pretty(&cap.metadata).unwrap_or_default()
+                        );
+                        found = true;
                     }
                     if !found {
                         println!("Tool or Capability '{}' not found.", name);
@@ -2299,12 +2358,11 @@ fn handle_tools_command(
 
             if let Ok(cap_reg) =
                 crate::capability_registry::CapabilityRegistry::new(&paths.data_dir)
+                && let Ok(findings) = cap_reg.doctor()
             {
-                if let Ok(findings) = cap_reg.doctor() {
-                    println!("\nCapability Registry Doctor:");
-                    for finding in findings {
-                        println!("- {}", finding);
-                    }
+                println!("\nCapability Registry Doctor:");
+                for finding in findings {
+                    println!("- {}", finding);
                 }
             }
         }
@@ -2464,10 +2522,7 @@ fn handle_tools_command(
                     } else {
                         println!("Capability Runtime Status ({} capabilities):", caps.len());
                         println!("{:-<80}", "");
-                        println!(
-                            "{:<35} | {:<18} | {:<10} | {}",
-                            "ID", "Type", "Risk", "Status"
-                        );
+                        println!("{:<35} | {:<18} | {:<10} | Status", "ID", "Type", "Risk");
                         println!("{:-<80}", "");
                         for rc in &caps {
                             let id_display = if rc.capability.id.len() > 35 {
@@ -2543,8 +2598,8 @@ fn handle_mcp_command(
             }
             println!("{:-<80}", "");
             println!(
-                "{:<15} | {:<8} | {:<10} | {:<8} | {}",
-                "Server Name", "Enabled", "Transport", "Risk", "Command"
+                "{:<15} | {:<8} | {:<10} | {:<8} | Command",
+                "Server Name", "Enabled", "Transport", "Risk"
             );
             println!("{:-<80}", "");
             for (name, srv) in &config.mcp_servers {
@@ -2680,10 +2735,10 @@ fn handle_models_command(
     action: &str,
     args: &[String],
 ) -> anyhow::Result<()> {
-    use crate::providers::{ModelProviderCapability, ModelProviderRegistry, ModelRouteRequest};
+    use crate::providers::{ModelProviderRegistry, ModelRouteRequest};
 
     let mut registry = ModelProviderRegistry::new(config.model_routing.clone());
-    for (_, p_cfg) in &config.providers {
+    for p_cfg in config.providers.values() {
         registry.register(p_cfg.clone());
     }
 
@@ -2707,7 +2762,7 @@ fn handle_models_command(
             }
         }
         "route" => {
-            let task_kind = args.get(0).map(|s| s.as_str()).unwrap_or("general");
+            let task_kind = args.first().map(|s| s.as_str()).unwrap_or("general");
             let req = ModelRouteRequest {
                 agent_id: "cli_user".to_string(),
                 task_kind: task_kind.to_string(),
@@ -2742,7 +2797,7 @@ fn handle_providers_command(config: &crate::config::Config, action: &str) -> any
     };
 
     let mut registry = ModelProviderRegistry::new(config.model_routing.clone());
-    for (_, p_cfg) in &config.providers {
+    for p_cfg in config.providers.values() {
         registry.register(p_cfg.clone());
     }
 
@@ -2957,7 +3012,7 @@ fn handle_memory_command(
                     mission_id: mission,
                     source: "manual".to_string(),
                     kind: kind_enum,
-                    title: format!("Manual entry"),
+                    title: "Manual entry".to_string(),
                     content: t.clone(),
                     tags: vec![],
                     confidence: 100,
@@ -3055,7 +3110,7 @@ fn handle_memory_command(
                 println!("Please provide --mission <id> to extract memory.");
             }
         }
-        "status" => {
+        "// _status_dup" => {
             let (u_count, u_max, u_warn) = manager.user_budget_status();
             let (m_count, m_max, m_warn) = manager.memory_budget_status();
             println!("--- Memory Budget Status ---");
@@ -3396,7 +3451,7 @@ async fn handle_skills_command(
                 .find(|m| m.mission_id == mission_id)
                 .ok_or_else(|| anyhow::anyhow!("Mission '{}' not found", mission_id))?;
 
-            let name = name_arg.unwrap_or_else(|| "mission-skill").to_string();
+            let name = name_arg.unwrap_or("mission-skill").to_string();
 
             // Ask for confirmation
             println!(
@@ -3412,8 +3467,8 @@ async fn handle_skills_command(
 
             println!("Extracting skill '{}' from mission {}...", name, mission_id);
 
-            let mut registry = crate::models::ProfileRegistry::from_config(&config.profiles);
-            let mut router = crate::llm::LlmRouter::from_config(config);
+            let registry = crate::models::ProfileRegistry::from_config(&config.profiles);
+            let router = crate::llm::LlmRouter::from_config(config);
 
             let profile_name = &registry.default_profile;
             let (_, chain) = registry.resolve(profile_name);
@@ -3468,10 +3523,7 @@ async fn handle_skills_command(
                 tool_call_id: None,
             }];
 
-            match router
-                .completion_with_fallback(&chain, messages, None)
-                .await
-            {
+            match router.completion_with_fallback(chain, messages, None).await {
                 Ok((resp, _)) => {
                     let content = resp.content.unwrap_or_default();
                     let skill_dir = skill_manager.skills_dir().join(&name);
@@ -3511,8 +3563,8 @@ async fn handle_skills_command(
 
             println!("Extracting skill '{}' from session {}...", name, sid);
 
-            let mut registry = crate::models::ProfileRegistry::from_config(&config.profiles);
-            let mut router = crate::llm::LlmRouter::from_config(config);
+            let registry = crate::models::ProfileRegistry::from_config(&config.profiles);
+            let router = crate::llm::LlmRouter::from_config(config);
 
             let profile_name = &registry.default_profile;
             let (_, chain) = registry.resolve(profile_name);
@@ -3536,10 +3588,7 @@ async fn handle_skills_command(
                 tool_call_id: None,
             }];
 
-            match router
-                .completion_with_fallback(&chain, messages, None)
-                .await
-            {
+            match router.completion_with_fallback(chain, messages, None).await {
                 Ok((resp, _)) => {
                     let content = resp.content.unwrap_or_default();
                     let skill_dir = skill_manager.skills_dir().join(name);
@@ -3620,14 +3669,14 @@ fn handle_repo_map_command(
             );
 
             // Save project scan to brain if available
-            if paths.db_file.exists() {
-                if let Ok(brain) = crate::brain::Brain::new(&paths.db_file) {
-                    let meta = crate::project::ProjectScanner::new(root.clone())
-                        .scan()
-                        .ok();
-                    if let Some(meta) = meta {
-                        let _ = brain.save_project(root.to_string_lossy().as_ref(), &meta);
-                    }
+            if paths.db_file.exists()
+                && let Ok(brain) = crate::brain::Brain::new(&paths.db_file)
+            {
+                let meta = crate::project::ProjectScanner::new(root.clone())
+                    .scan()
+                    .ok();
+                if let Some(meta) = meta {
+                    let _ = brain.save_project(root.to_string_lossy().as_ref(), &meta);
                 }
             }
         }
@@ -3747,8 +3796,8 @@ fn handle_subagents_command(
             println!("GOAT Subagent Registry ({} subagents)", list.len());
             println!("{:-<80}", "");
             println!(
-                "{:<15} | {:<15} | {:<15} | {}",
-                "Name", "Kind", "Risk Level", "Profile"
+                "{:<15} | {:<15} | {:<15} | Profile",
+                "Name", "Kind", "Risk Level"
             );
             println!("{:-<80}", "");
             for agent in list {
@@ -3981,31 +4030,29 @@ fn handle_agent_command(
             if let Some(run_id) = arg {
                 let jsonl_path = rt.paths.data_dir.join("external-agent-runs.jsonl");
                 let mut found = false;
-                if jsonl_path.exists() {
-                    if let Ok(content) = std::fs::read_to_string(&jsonl_path) {
-                        for line in content.lines() {
-                            if let Ok(run) = serde_json::from_str::<
-                                crate::external_agents::ExternalAgentRun,
-                            >(line)
-                            {
-                                if run.run_id == run_id {
-                                    println!("Run ID: {}", run.run_id);
-                                    println!("Agent: {}", run.agent_name);
-                                    println!("Timestamp: {}", run.started_at);
-                                    println!("Profile: {}", run.permission_profile);
-                                    println!("Workspace: {}", run.working_directory.display());
-                                    println!("Task: {}", run.task_summary);
-                                    println!("Status: {}", run.status);
-                                    if let Some(finished_at) = run.finished_at {
-                                        println!(
-                                            "Duration: {:?}",
-                                            finished_at.signed_duration_since(run.started_at)
-                                        );
-                                    }
-                                    found = true;
-                                    break;
-                                }
+                if jsonl_path.exists()
+                    && let Ok(content) = std::fs::read_to_string(&jsonl_path)
+                {
+                    for line in content.lines() {
+                        if let Ok(run) =
+                            serde_json::from_str::<crate::external_agents::ExternalAgentRun>(line)
+                            && run.run_id == run_id
+                        {
+                            println!("Run ID: {}", run.run_id);
+                            println!("Agent: {}", run.agent_name);
+                            println!("Timestamp: {}", run.started_at);
+                            println!("Profile: {}", run.permission_profile);
+                            println!("Workspace: {}", run.working_directory.display());
+                            println!("Task: {}", run.task_summary);
+                            println!("Status: {}", run.status);
+                            if let Some(finished_at) = run.finished_at {
+                                println!(
+                                    "Duration: {:?}",
+                                    finished_at.signed_duration_since(run.started_at)
+                                );
                             }
+                            found = true;
+                            break;
                         }
                     }
                 }
@@ -4040,7 +4087,7 @@ fn handle_agent_command(
             let decision = if let Some(decision) = rt.approval_gate.check_policy(&req) {
                 decision
             } else {
-                let mut lines = req.display_lines();
+                let lines = req.display_lines();
                 for line in lines {
                     println!("{}", line);
                 }
@@ -4092,7 +4139,7 @@ fn handle_hooks_command(
     arg: Option<&str>,
 ) -> anyhow::Result<()> {
     // Basic wrapper to print output from hooks manager for CLI usage.
-    let mut hm = crate::hooks::HooksManager::new(config.hooks.clone(), paths.clone());
+    let hm = crate::hooks::HooksManager::new(config.hooks.clone(), paths.clone());
 
     match action {
         "list" => {
@@ -4103,7 +4150,7 @@ fn handle_hooks_command(
             }
         }
         "show" => {
-            if let Some(name) = arg {
+            if let Some(_name) = arg {
                 println!("[HOOKS] Show hook not fully implemented in CLI.");
             } else {
                 println!("Usage: goat hooks show <name>");
@@ -4120,9 +4167,9 @@ fn handle_schedule_command(
     paths: &crate::paths::GoatPaths,
     config: &crate::config::Config,
     action: &str,
-    args: &[String],
+    _args: &[String],
 ) -> anyhow::Result<()> {
-    let mut sm = crate::scheduler::SchedulerManager::new(config.scheduler.clone(), paths.clone());
+    let sm = crate::scheduler::SchedulerManager::new(config.scheduler.clone(), paths.clone());
 
     match action {
         "list" => {
@@ -4363,8 +4410,6 @@ fn handle_browser_command(
 ) -> anyhow::Result<()> {
     use crate::browser_adapter::BrowserAdapterManager;
     use crate::browser_workflows::BrowserWorkflowManager;
-    use std::sync::Arc;
-    use tokio::sync::Mutex;
 
     let manager = BrowserWorkflowManager::new(&paths.data_dir);
     let browser_config = config.browser.clone();
@@ -4384,7 +4429,7 @@ fn handle_browser_command(
         }
         "screenshot" => {
             let url = args
-                .get(0)
+                .first()
                 .cloned()
                 .unwrap_or_else(|| "http://localhost:3000".to_string());
             println!("Creating workflow for screenshot of {}", url);
@@ -4395,7 +4440,7 @@ fn handle_browser_command(
         }
         "inspect" => {
             let url = args
-                .get(0)
+                .first()
                 .cloned()
                 .unwrap_or_else(|| "http://localhost:3000".to_string());
             println!("Creating workflow for inspection of {}", url);
@@ -4406,7 +4451,7 @@ fn handle_browser_command(
         }
         "qa" => {
             let url = args
-                .get(0)
+                .first()
                 .cloned()
                 .unwrap_or_else(|| "http://localhost:3000".to_string());
             println!("Creating workflow for QA of {}", url);
@@ -4417,7 +4462,7 @@ fn handle_browser_command(
         }
         "landing-review" => {
             let url = args
-                .get(0)
+                .first()
                 .cloned()
                 .unwrap_or_else(|| "http://localhost:3000".to_string());
             println!("Creating workflow for Landing Page Review of {}", url);
@@ -4436,7 +4481,7 @@ fn handle_browser_command(
         }
         "health" => {
             let url = args
-                .get(0)
+                .first()
                 .cloned()
                 .unwrap_or_else(|| "http://localhost:3000".to_string());
             println!("Creating workflow for Health Check of {}", url);
@@ -4562,7 +4607,7 @@ fn handle_researcher_command(
 }
 
 fn handle_approval_command(
-    paths: &crate::paths::GoatPaths,
+    _paths: &crate::paths::GoatPaths,
     config: &crate::config::Config,
     action: &str,
     args: &[String],
@@ -4665,7 +4710,10 @@ fn handle_migrate_from(tool: &str) -> anyhow::Result<()> {
             println!("Not ready: Full IDE synchronization (coming in Beta).");
         }
         _ => {
-            anyhow::bail!("Unknown tool '{}'. Supported tools: claude-code, opencode, openclaw, aider, cline, continue, cursor, windsurf, codex, gemini, hermes, little-bird.", tool);
+            anyhow::bail!(
+                "Unknown tool '{}'. Supported tools: claude-code, opencode, openclaw, aider, cline, continue, cursor, windsurf, codex, gemini, hermes, little-bird.",
+                tool
+            );
         }
     }
     Ok(())

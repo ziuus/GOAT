@@ -88,7 +88,7 @@ pub struct SignatureGenerator;
 
 impl SignatureGenerator {
     pub fn generate(failure: &crate::code_retry::ValidationFailure) -> BuilderFailureSignature {
-        let mut msg = failure.evidence.source.normalized_message.clone();
+        let msg = failure.evidence.source.normalized_message.clone();
 
         // Strip line numbers e.g. "at line 10" -> "at line X"
         // For Rust: `error[E0432]: ...`
@@ -221,12 +221,11 @@ impl FailureMemoryManager {
         }
         for entry in std::fs::read_dir(&self.base_dir)? {
             let entry = entry?;
-            if entry.path().extension().and_then(|e| e.to_str()) == Some("json") {
-                if let Ok(content) = std::fs::read_to_string(entry.path()) {
-                    if let Ok(mem) = serde_json::from_str::<BuilderFailureMemory>(&content) {
-                        memories.push(mem);
-                    }
-                }
+            if entry.path().extension().and_then(|e| e.to_str()) == Some("json")
+                && let Ok(content) = std::fs::read_to_string(entry.path())
+                && let Ok(mem) = serde_json::from_str::<BuilderFailureMemory>(&content)
+            {
+                memories.push(mem);
             }
         }
         Ok(memories)

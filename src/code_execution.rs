@@ -219,12 +219,11 @@ impl CodeExecutionManager {
         for entry in fs::read_dir(&self.base_dir)? {
             let entry = entry?;
             let path = entry.path();
-            if path.extension().and_then(|e| e.to_str()) == Some("json") {
-                if let Ok(content) = fs::read_to_string(&path) {
-                    if let Ok(session) = serde_json::from_str::<CodeExecutionSession>(&content) {
-                        sessions.push(session);
-                    }
-                }
+            if path.extension().and_then(|e| e.to_str()) == Some("json")
+                && let Ok(content) = fs::read_to_string(&path)
+                && let Ok(session) = serde_json::from_str::<CodeExecutionSession>(&content)
+            {
+                sessions.push(session);
             }
         }
         sessions.sort_by(|a, b| b.created_at.cmp(&a.created_at));
@@ -286,7 +285,7 @@ impl CodeExecutionManager {
     pub fn execute_validation(
         &self,
         id: &str,
-        mut cmd: ValidationCommand,
+        cmd: ValidationCommand,
         working_dir: &Path,
     ) -> Result<ValidationRun> {
         let run_id = Uuid::new_v4().to_string();
@@ -409,41 +408,41 @@ impl CodeExecutionManager {
             restored_files: vec![],
         };
 
-        if let Some(cp_id) = &session.checkpoint_id {
-            if let Some(cp) = checkpoint_mgr.get_checkpoint(cp_id)? {
-                // For a real rollback without git checking out everything, we could just checkout the specific affected files
-                // Currently checkpoint.rs captures git diff and status, but to rollback we need to restore.
-                // Assuming we can use git checkout for the affected files from the checkpoint branch/commit:
-                // Since checkpoint.rs relies on git, we execute git restore or git checkout.
-                for file in &session.affected_files {
-                    let mut cmd = Command::new("git");
-                    cmd.current_dir(working_dir)
-                        .args(["checkout", "HEAD", "--", file]);
+        if let Some(cp_id) = &session.checkpoint_id
+            && let Some(_cp) = checkpoint_mgr.get_checkpoint(cp_id)?
+        {
+            // For a real rollback without git checking out everything, we could just checkout the specific affected files
+            // Currently checkpoint.rs captures git diff and status, but to rollback we need to restore.
+            // Assuming we can use git checkout for the affected files from the checkpoint branch/commit:
+            // Since checkpoint.rs relies on git, we execute git restore or git checkout.
+            for file in &session.affected_files {
+                let mut cmd = Command::new("git");
+                cmd.current_dir(working_dir)
+                    .args(["checkout", "HEAD", "--", file]);
 
-                    let out = cmd.output()?;
-                    if out.status.success() {
-                        result.restored_files.push(file.clone());
-                    } else {
-                        result.conflicts.push(RollbackConflict {
-                            file_path: file.clone(),
-                            reason: String::from_utf8_lossy(&out.stderr).into_owned(),
-                        });
-                    }
-                }
-
-                if result.conflicts.is_empty() {
-                    result.success = true;
-                    session.status = CodeExecutionStatus::RolledBack;
+                let out = cmd.output()?;
+                if out.status.success() {
+                    result.restored_files.push(file.clone());
                 } else {
-                    session.status = CodeExecutionStatus::Failed; // conflict
+                    result.conflicts.push(RollbackConflict {
+                        file_path: file.clone(),
+                        reason: String::from_utf8_lossy(&out.stderr).into_owned(),
+                    });
                 }
-                session.updated_at = SystemTime::now()
-                    .duration_since(UNIX_EPOCH)
-                    .unwrap_or_default()
-                    .as_secs();
-                self.save_session(&session)?;
-                return Ok(result);
             }
+
+            if result.conflicts.is_empty() {
+                result.success = true;
+                session.status = CodeExecutionStatus::RolledBack;
+            } else {
+                session.status = CodeExecutionStatus::Failed; // conflict
+            }
+            session.updated_at = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_secs();
+            self.save_session(&session)?;
+            return Ok(result);
         }
 
         anyhow::bail!("No valid checkpoint found for rollback");

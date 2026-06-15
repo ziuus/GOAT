@@ -1,7 +1,7 @@
 use anyhow::Result;
 use std::fs::{self, OpenOptions};
 use std::io::Write;
-use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+use std::os::unix::fs::OpenOptionsExt;
 use std::sync::Arc;
 use tokio::sync::Mutex;
 use tokio::time::{Duration, sleep};
@@ -12,7 +12,7 @@ use crate::config::Config;
 use crate::paths::GoatPaths;
 use crate::runtime::GoatRuntime;
 
-pub async fn run(mut rt: GoatRuntime) -> Result<()> {
+pub async fn run(rt: GoatRuntime) -> Result<()> {
     let host = rt.config.daemon.host.clone();
     let port = rt.config.daemon.port;
     let auth_required = rt.config.daemon.auth_required;
@@ -162,7 +162,7 @@ pub fn print_doctor(paths: &GoatPaths, config: &Config) {
     if pid_path.exists() {
         if let Ok(pid_str) = fs::read_to_string(&pid_path) {
             // Check if process exists (Unix only simple check)
-            let is_stale = if let Ok(pid) = pid_str.trim().parse::<i32>() {
+            let is_stale = if let Ok(_pid) = pid_str.trim().parse::<i32>() {
                 std::process::Command::new("kill")
                     .arg("-0")
                     .arg(pid_str.trim())

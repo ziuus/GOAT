@@ -94,6 +94,12 @@ pub struct ToolRegistry {
     tools: HashMap<String, ToolMetadata>,
 }
 
+impl Default for ToolRegistry {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl ToolRegistry {
     pub fn new() -> Self {
         let mut registry = Self {
@@ -145,13 +151,13 @@ impl ToolRegistry {
             ToolPermission::Deny => {
                 ToolAction::Deny("Tool disabled by permission policy.".to_string())
             }
-            ToolPermission::Ask => ToolAction::Ask(tool.risk_level.clone()),
+            ToolPermission::Ask => ToolAction::Ask(tool.risk_level),
             ToolPermission::Allow => {
                 if tool.read_only && !tool.requires_approval {
                     ToolAction::Allow
                 } else {
                     // Safe by default: downgrade 'Allow' to 'Ask' for dangerous tools
-                    ToolAction::Ask(tool.risk_level.clone())
+                    ToolAction::Ask(tool.risk_level)
                 }
             }
         }

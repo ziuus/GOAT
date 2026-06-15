@@ -382,53 +382,53 @@ impl MemoryManager {
             }
         }
 
-        if self.config.inject_project {
-            if let Some(brain) = brain {
-                let root = std::env::current_dir().unwrap_or_default();
-                if let Ok(Some(meta)) = brain.get_project(root.to_string_lossy().as_ref()) {
-                    context.push_str("<PROJECT_CONTEXT>\n");
-                    context.push_str(&format!("Root: {}\n", meta.root_path.display()));
-                    if !meta.stack.is_empty() {
-                        context.push_str(&format!("Stack: {}\n", meta.stack.join(", ")));
-                    }
-                    if !meta.detected_commands.is_empty() {
-                        context.push_str(&format!(
-                            "Commands: {}\n",
-                            meta.detected_commands.join(", ")
-                        ));
-                    }
-
-                    let pid = meta
-                        .root_path
-                        .file_name()
-                        .map(|n| n.to_string_lossy().to_string())
-                        .unwrap_or_else(|| "unknown".to_string());
-                    if let Ok(proj_mem) = self.get_project_memory(&pid) {
-                        if !proj_mem.trim().is_empty() {
-                            context.push_str("\n-- PROJECT_MEMORY.md --\n");
-                            let len = proj_mem.len().min(2000);
-                            context.push_str(&proj_mem[..len]);
-                        }
-                    }
-
-                    if let Ok(memories) = self.search_structured_memories(&pid) {
-                        let active_mems: Vec<_> = memories
-                            .iter()
-                            .filter(|m| m.status == MemoryStatus::Active)
-                            .collect();
-                        if !active_mems.is_empty() {
-                            context.push_str("\n-- Structured Project Memories --\n");
-                            for mem in active_mems.iter().take(5) {
-                                context.push_str(&format!(
-                                    "* [{:?}] {}: {}\n",
-                                    mem.kind, mem.title, mem.content
-                                ));
-                            }
-                        }
-                    }
-
-                    context.push_str("\n</PROJECT_CONTEXT>\n\n");
+        if self.config.inject_project
+            && let Some(brain) = brain
+        {
+            let root = std::env::current_dir().unwrap_or_default();
+            if let Ok(Some(meta)) = brain.get_project(root.to_string_lossy().as_ref()) {
+                context.push_str("<PROJECT_CONTEXT>\n");
+                context.push_str(&format!("Root: {}\n", meta.root_path.display()));
+                if !meta.stack.is_empty() {
+                    context.push_str(&format!("Stack: {}\n", meta.stack.join(", ")));
                 }
+                if !meta.detected_commands.is_empty() {
+                    context.push_str(&format!(
+                        "Commands: {}\n",
+                        meta.detected_commands.join(", ")
+                    ));
+                }
+
+                let pid = meta
+                    .root_path
+                    .file_name()
+                    .map(|n| n.to_string_lossy().to_string())
+                    .unwrap_or_else(|| "unknown".to_string());
+                if let Ok(proj_mem) = self.get_project_memory(&pid)
+                    && !proj_mem.trim().is_empty()
+                {
+                    context.push_str("\n-- PROJECT_MEMORY.md --\n");
+                    let len = proj_mem.len().min(2000);
+                    context.push_str(&proj_mem[..len]);
+                }
+
+                if let Ok(memories) = self.search_structured_memories(&pid) {
+                    let active_mems: Vec<_> = memories
+                        .iter()
+                        .filter(|m| m.status == MemoryStatus::Active)
+                        .collect();
+                    if !active_mems.is_empty() {
+                        context.push_str("\n-- Structured Project Memories --\n");
+                        for mem in active_mems.iter().take(5) {
+                            context.push_str(&format!(
+                                "* [{:?}] {}: {}\n",
+                                mem.kind, mem.title, mem.content
+                            ));
+                        }
+                    }
+                }
+
+                context.push_str("\n</PROJECT_CONTEXT>\n\n");
             }
         }
 

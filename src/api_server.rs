@@ -941,12 +941,11 @@ fn check_auth(
     if !state.auth_required {
         return Ok(());
     }
-    if let Some(auth_header) = headers.get("Authorization") {
-        if let Ok(auth_str) = auth_header.to_str() {
-            if auth_str == format!("Bearer {}", state.token) {
-                return Ok(());
-            }
-        }
+    if let Some(auth_header) = headers.get("Authorization")
+        && let Ok(auth_str) = auth_header.to_str()
+        && auth_str == format!("Bearer {}", state.token)
+    {
+        return Ok(());
     }
     Err((
         StatusCode::UNAUTHORIZED,
@@ -985,7 +984,7 @@ async fn learning_candidates_handler(
 
 async fn learning_candidate_detail_handler(
     headers: HeaderMap,
-    Path(id): Path<String>,
+    Path(_id): Path<String>,
     State(state): State<Arc<ApiState>>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
     check_auth(&headers, &state)?;
@@ -1430,7 +1429,7 @@ async fn chat_handler(
         let mut rt_guard = state.runtime.lock().await;
         rt_guard.job_tracker.add_job(job);
 
-        let evt = crate::events::GoatEvent::new(
+        let _evt = crate::events::GoatEvent::new(
             "job_created",
             crate::events::EventSeverity::Info,
             &format!("Chat job {} created", job_id),
@@ -1637,21 +1636,21 @@ async fn sessions_list_handler(
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
     check_auth(&headers, &state)?;
     let rt = state.runtime.lock().await;
-    if let Some(brain) = &rt.brain {
-        if let Ok(records) = brain.get_session_records() {
-            let sessions: Vec<_> = records
-                .into_iter()
-                .map(|s| {
-                    json!({
-                        "id": s.id,
-                        "title": s.title,
-                        "created_at": s.created_at,
-                        "updated_at": s.updated_at
-                    })
+    if let Some(brain) = &rt.brain
+        && let Ok(records) = brain.get_session_records()
+    {
+        let sessions: Vec<_> = records
+            .into_iter()
+            .map(|s| {
+                json!({
+                    "id": s.id,
+                    "title": s.title,
+                    "created_at": s.created_at,
+                    "updated_at": s.updated_at
                 })
-                .collect();
-            return Ok(Json(json!({ "sessions": sessions })));
-        }
+            })
+            .collect();
+        return Ok(Json(json!({ "sessions": sessions })));
     }
     Ok(Json(json!({ "sessions": [] })))
 }
@@ -1663,19 +1662,19 @@ async fn session_detail_handler(
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
     check_auth(&headers, &state)?;
     let rt = state.runtime.lock().await;
-    if let Some(brain) = &rt.brain {
-        if let Ok(history) = brain.load_session_history(&id) {
-            let messages: Vec<_> = history
-                .into_iter()
-                .map(|(r, c)| {
-                    json!({
-                        "role": r,
-                        "content": c
-                    })
+    if let Some(brain) = &rt.brain
+        && let Ok(history) = brain.load_session_history(&id)
+    {
+        let messages: Vec<_> = history
+            .into_iter()
+            .map(|(r, c)| {
+                json!({
+                    "role": r,
+                    "content": c
                 })
-                .collect();
-            return Ok(Json(json!({ "id": id, "history": messages })));
-        }
+            })
+            .collect();
+        return Ok(Json(json!({ "id": id, "history": messages })));
     }
     Err((
         StatusCode::NOT_FOUND,
@@ -1961,7 +1960,7 @@ async fn studio_prompt_handler(
     check_auth(&headers, &state)?;
 
     // Add simple implementation wrapping around LLM
-    let rt = state.runtime.lock().await;
+    let _rt = state.runtime.lock().await;
     let _ = req.profile.clone();
     let _ = req.mode.clone();
     let _ = req.context_files.clone();
@@ -2149,9 +2148,9 @@ async fn skills_update_handler(
 }
 
 async fn skills_uninstall_handler(
-    headers: HeaderMap,
+    _headers: HeaderMap,
     Path(name): Path<String>,
-    State(state): State<Arc<ApiState>>,
+    State(_state): State<Arc<ApiState>>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
     Ok(Json(json!({ "name": name, "status": "uninstalled" })))
 }
@@ -3867,16 +3866,13 @@ async fn builder_artifacts_handler(
     let mut plans = Vec::new();
     if let Ok(entries) = std::fs::read_dir(&agent.base_dir) {
         for entry in entries.flatten() {
-            if entry.path().is_file() {
-                if let Some(ext) = entry.path().extension() {
-                    if ext == "json" {
-                        if let Ok(content) = std::fs::read_to_string(entry.path()) {
-                            if let Ok(val) = serde_json::from_str::<serde_json::Value>(&content) {
-                                plans.push(val);
-                            }
-                        }
-                    }
-                }
+            if entry.path().is_file()
+                && let Some(ext) = entry.path().extension()
+                && ext == "json"
+                && let Ok(content) = std::fs::read_to_string(entry.path())
+                && let Ok(val) = serde_json::from_str::<serde_json::Value>(&content)
+            {
+                plans.push(val);
             }
         }
     }
@@ -4154,7 +4150,7 @@ async fn cofounder_idea_pricing_handler(
 
 async fn cofounder_idea_landing_review_handler(
     headers: HeaderMap,
-    Path(id): Path<String>,
+    Path(_id): Path<String>,
     State(state): State<Arc<ApiState>>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
     check_auth(&headers, &state)?;
@@ -4165,7 +4161,7 @@ async fn cofounder_idea_landing_review_handler(
 
 async fn cofounder_idea_researcher_scan_handler(
     headers: HeaderMap,
-    Path(id): Path<String>,
+    Path(_id): Path<String>,
     State(state): State<Arc<ApiState>>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
     check_auth(&headers, &state)?;
@@ -4556,7 +4552,7 @@ struct CreateDesignerReviewReq {
 }
 
 async fn designer_create_review_handler(
-    axum::Json(req): axum::Json<CreateDesignerReviewReq>,
+    axum::Json(_req): axum::Json<CreateDesignerReviewReq>,
 ) -> Result<impl axum::response::IntoResponse, axum::http::StatusCode> {
     Ok(axum::Json(serde_json::json!({ "status": "ok" })))
 }
@@ -5359,8 +5355,8 @@ async fn runtime_job_retry_handler(
 }
 
 async fn runtime_job_events_handler(
-    State(state): State<Arc<ApiState>>,
-    axum::extract::Path(id): axum::extract::Path<String>,
+    State(_state): State<Arc<ApiState>>,
+    axum::extract::Path(_id): axum::extract::Path<String>,
 ) -> Result<impl axum::response::IntoResponse, axum::http::StatusCode> {
     // For now we just return an empty array if we don't have an easy query,
     // or we could load events.jsonl. Since we didn't implement get_events yet,
@@ -5409,7 +5405,7 @@ async fn providers_list_handler(
     use crate::providers::ModelProviderRegistry;
     let rt = state.runtime.lock().await;
     let mut registry = ModelProviderRegistry::new(rt.config.model_routing.clone());
-    for (_, p_cfg) in &rt.config.providers {
+    for p_cfg in rt.config.providers.values() {
         registry.register(p_cfg.clone());
     }
 
@@ -5429,7 +5425,7 @@ async fn providers_doctor_handler(
     };
     let rt = state.runtime.lock().await;
     let mut registry = ModelProviderRegistry::new(rt.config.model_routing.clone());
-    for (_, p_cfg) in &rt.config.providers {
+    for p_cfg in rt.config.providers.values() {
         registry.register(p_cfg.clone());
     }
 
@@ -5476,7 +5472,7 @@ async fn models_route_handler(
     use crate::providers::{ModelProviderRegistry, ModelRouteRequest};
     let rt = state.runtime.lock().await;
     let mut registry = ModelProviderRegistry::new(rt.config.model_routing.clone());
-    for (_, p_cfg) in &rt.config.providers {
+    for p_cfg in rt.config.providers.values() {
         registry.register(p_cfg.clone());
     }
 
@@ -5503,7 +5499,7 @@ async fn models_route_handler(
 async fn extensions_list_handler(
     State(state): State<Arc<ApiState>>,
 ) -> axum::Json<serde_json::Value> {
-    let mut rt = state.runtime.lock().await;
+    let rt = state.runtime.lock().await;
     let records = rt.extension_registry.list();
     axum::Json(serde_json::json!({ "extensions": records }))
 }
@@ -5512,7 +5508,7 @@ async fn extensions_get_handler(
     State(state): State<Arc<ApiState>>,
     axum::extract::Path(id): axum::extract::Path<String>,
 ) -> axum::Json<serde_json::Value> {
-    let mut rt = state.runtime.lock().await;
+    let rt = state.runtime.lock().await;
     if let Some(record) = rt.extension_registry.get(&id) {
         axum::Json(serde_json::json!({ "extension": record }))
     } else {
@@ -5524,8 +5520,8 @@ async fn extensions_audit_handler(
     State(state): State<Arc<ApiState>>,
     axum::extract::Path(id): axum::extract::Path<String>,
 ) -> axum::Json<serde_json::Value> {
-    let mut rt = state.runtime.lock().await;
-    if let Some(record) = rt.extension_registry.get(&id) {
+    let rt = state.runtime.lock().await;
+    if let Some(_record) = rt.extension_registry.get(&id) {
         axum::Json(serde_json::json!({ "audit": "ok" }))
     } else {
         axum::Json(serde_json::json!({ "error": "not found" }))
@@ -5603,16 +5599,16 @@ async fn builder_analyze_failure_handler(
 
     let mut all_failures = Vec::new();
     for res in session.validation_results {
-        if res.status == crate::code_execution::ValidationStatus::Failed {
-            if let Some(out) = res.output {
-                let parsed = crate::validation_parser::ValidationParser::parse_output(
-                    &res.command.command,
-                    &out.stdout,
-                    &out.stderr,
-                    out.exit_code,
-                );
-                all_failures.extend(parsed);
-            }
+        if res.status == crate::code_execution::ValidationStatus::Failed
+            && let Some(out) = res.output
+        {
+            let parsed = crate::validation_parser::ValidationParser::parse_output(
+                &res.command.command,
+                &out.stdout,
+                &out.stderr,
+                out.exit_code,
+            );
+            all_failures.extend(parsed);
         }
     }
 

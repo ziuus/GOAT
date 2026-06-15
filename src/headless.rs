@@ -21,12 +21,10 @@
 use crate::approval::{ApprovalDecision, ApprovalRequest};
 use crate::command_registry::{CommandRegistry, CommandStatus};
 use crate::llm::{FunctionDeclaration, Message, Tool};
-use crate::paths::GoatPaths;
 use crate::runtime::GoatRuntime;
 use crate::tools::NativeTools;
 use anyhow::Result;
 use serde_json::Value;
-use std::fs;
 use std::io::{self, BufRead, Write};
 use std::path::PathBuf;
 use tracing::info;
@@ -314,10 +312,10 @@ async fn handle_slash_command(
                     println!("[STATUS] Project  : Not scanned (/project scan or /repo-map)");
                     // Still show git status for current dir
                     let root = env::current_dir().unwrap_or_default();
-                    if root.join(".git").exists() {
-                        if let Some(git) = crate::repo_map::GitStatus::read(&root) {
-                            println!("[STATUS] Git      : {}", git.summary());
-                        }
+                    if root.join(".git").exists()
+                        && let Some(git) = crate::repo_map::GitStatus::read(&root)
+                    {
+                        println!("[STATUS] Git      : {}", git.summary());
                     }
                 }
             }
@@ -747,9 +745,7 @@ async fn handle_slash_command(
                     for agent in list {
                         println!(
                             "[SUBAGENTS]   {:<15} [{}] - {}",
-                            agent.name,
-                            agent.kind.to_string(),
-                            agent.purpose
+                            agent.name, agent.kind, agent.purpose
                         );
                     }
                 }
@@ -1338,22 +1334,21 @@ async fn handle_slash_command(
         cmd if cmd.starts_with("/external-run ") => {
             let run_id = parts.get(1).copied().unwrap_or("").trim();
             let jsonl_path = rt.paths.data_dir.join("external-agent-runs.jsonl");
-            if jsonl_path.exists() {
-                if let Ok(content) = std::fs::read_to_string(&jsonl_path) {
-                    for line in content.lines() {
-                        if let Ok(run) =
-                            serde_json::from_str::<crate::external_agents::ExternalAgentRun>(line)
-                        {
-                            if run.run_id == run_id {
-                                println!(
-                                    "Run ID: {}\nAgent: {}\nWorkspace: {}\nTask: {}",
-                                    run.run_id,
-                                    run.agent_name,
-                                    run.working_directory.display(),
-                                    run.task_summary
-                                );
-                            }
-                        }
+            if jsonl_path.exists()
+                && let Ok(content) = std::fs::read_to_string(&jsonl_path)
+            {
+                for line in content.lines() {
+                    if let Ok(run) =
+                        serde_json::from_str::<crate::external_agents::ExternalAgentRun>(line)
+                        && run.run_id == run_id
+                    {
+                        println!(
+                            "Run ID: {}\nAgent: {}\nWorkspace: {}\nTask: {}",
+                            run.run_id,
+                            run.agent_name,
+                            run.working_directory.display(),
+                            run.task_summary
+                        );
                     }
                 }
             }
@@ -1959,7 +1954,7 @@ async fn handle_slash_command(
 
         // ── Context files ──────────────────────────────────────────────────────
         cmd if cmd.starts_with("/context") => {
-            let args = cmd.trim().split_whitespace().collect::<Vec<_>>();
+            let args = cmd.split_whitespace().collect::<Vec<_>>();
             let action = args.get(1).copied().unwrap_or("show");
             match action {
                 "add" => {
@@ -2029,7 +2024,7 @@ async fn handle_slash_command(
         }
 
         cmd if cmd.starts_with("/files") => {
-            let args = cmd.trim().split_whitespace().collect::<Vec<_>>();
+            let args = cmd.split_whitespace().collect::<Vec<_>>();
             if args.get(1).copied() == Some("relevant") {
                 if let Some(query) = args.get(2) {
                     println!("[FILES] Finding files relevant to '{}' (planned)...", query);
@@ -2424,11 +2419,9 @@ async fn run_agent_turn(rt: &mut GoatRuntime, user_msg: String, active_skill: Op
     }
 
     let is_first = rt.history.iter().all(|m| m.role != "user");
-    if is_first {
-        if let Some(ref brain) = rt.brain {
-            let title = crate::app::generate_session_title(&user_msg);
-            let _ = brain.update_session_title(&rt.session_id, &title);
-        }
+    if is_first && let Some(ref brain) = rt.brain {
+        let title = crate::app::generate_session_title(&user_msg);
+        let _ = brain.update_session_title(&rt.session_id, &title);
     }
 
     // Persist to brain.
@@ -2696,10 +2689,10 @@ async fn run_agent_turn(rt: &mut GoatRuntime, user_msg: String, active_skill: Op
                                             "[APPROVAL] Auto-denied (session policy): {} — {}",
                                             tc.function.name, reason
                                         );
-                                        if let Some(id) = &patch_id {
-                                            if let Some(p) = rt.workflow.get_patch_mut(id) {
-                                                p.status = crate::task::PatchStatus::Discarded;
-                                            }
+                                        if let Some(id) = &patch_id
+                                            && let Some(p) = rt.workflow.get_patch_mut(id)
+                                        {
+                                            p.status = crate::task::PatchStatus::Discarded;
                                         }
                                         rt.history.push(Message {
                                             role: "tool".to_string(),
@@ -2821,11 +2814,10 @@ async fn run_agent_turn(rt: &mut GoatRuntime, user_msg: String, active_skill: Op
                                                     "[APPROVAL] ✗ Denied: {} — {}",
                                                     tc.function.name, reason
                                                 );
-                                                if let Some(id) = &patch_id {
-                                                    if let Some(p) = rt.workflow.get_patch_mut(id) {
-                                                        p.status =
-                                                            crate::task::PatchStatus::Discarded;
-                                                    }
+                                                if let Some(id) = &patch_id
+                                                    && let Some(p) = rt.workflow.get_patch_mut(id)
+                                                {
+                                                    p.status = crate::task::PatchStatus::Discarded;
                                                 }
                                                 rt.history.push(Message {
                                                     role: "tool".to_string(),

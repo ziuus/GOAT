@@ -73,16 +73,14 @@ impl ProjectScanner {
         // Parse package.json for commands
         if has_package_json {
             let pkg_path = self.root.join("package.json");
-            if let Ok(content) = fs::read_to_string(&pkg_path) {
-                if let Ok(json) = serde_json::from_str::<serde_json::Value>(&content) {
-                    if let Some(scripts) = json.get("scripts").and_then(|s| s.as_object()) {
-                        for script in scripts.keys() {
-                            // Common dev commands
-                            if ["dev", "build", "start", "test", "lint"].contains(&script.as_str())
-                            {
-                                detected_commands.push(format!("npm run {}", script));
-                            }
-                        }
+            if let Ok(content) = fs::read_to_string(&pkg_path)
+                && let Ok(json) = serde_json::from_str::<serde_json::Value>(&content)
+                && let Some(scripts) = json.get("scripts").and_then(|s| s.as_object())
+            {
+                for script in scripts.keys() {
+                    // Common dev commands
+                    if ["dev", "build", "start", "test", "lint"].contains(&script.as_str()) {
+                        detected_commands.push(format!("npm run {}", script));
                     }
                 }
             }

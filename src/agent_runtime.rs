@@ -231,11 +231,11 @@ impl AgentRuntime {
         self.runtime_dir.join("events.jsonl")
     }
 
-    fn artifacts_file(&self) -> PathBuf {
+    fn _artifacts_file(&self) -> PathBuf {
         self.runtime_dir.join("artifacts.jsonl")
     }
 
-    fn checkpoints_file(&self) -> PathBuf {
+    fn _checkpoints_file(&self) -> PathBuf {
         self.runtime_dir.join("checkpoints.jsonl")
     }
 

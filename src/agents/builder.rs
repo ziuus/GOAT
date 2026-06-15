@@ -1,9 +1,9 @@
-use crate::agent_quality::{AgentContextPacker, QualityGate, TaskKind};
+use crate::agent_quality::{AgentContextPacker, QualityGate};
 use crate::brain_index::BrainIndexManager;
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use uuid::Uuid;
 
 // ==========================================

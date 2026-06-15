@@ -1,4 +1,4 @@
-use anyhow::{Context, Result};
+use anyhow::Result;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -35,12 +35,11 @@ impl CheckpointManager {
         for entry in fs::read_dir(&self.checkpoints_dir)? {
             let entry = entry?;
             let path = entry.path();
-            if path.extension().and_then(|e| e.to_str()) == Some("json") {
-                if let Ok(content) = fs::read_to_string(&path) {
-                    if let Ok(cp) = serde_json::from_str::<Checkpoint>(&content) {
-                        checkpoints.push(cp);
-                    }
-                }
+            if path.extension().and_then(|e| e.to_str()) == Some("json")
+                && let Ok(content) = fs::read_to_string(&path)
+                && let Ok(cp) = serde_json::from_str::<Checkpoint>(&content)
+            {
+                checkpoints.push(cp);
             }
         }
         checkpoints.sort_by(|a, b| b.timestamp.cmp(&a.timestamp));

@@ -24,7 +24,7 @@ echo "2/6 Running doctor alpha..."
 $BIN doctor alpha
 
 echo "3/6 Checking quickstart output..."
-$BIN quickstart | grep "GOAT ALPHA 1 QUICKSTART"
+$BIN quickstart | grep "GOAT ALPHA QUICKSTART"
 
 echo "4/6 Checking tools list..."
 $BIN tools list

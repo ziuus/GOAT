@@ -17,6 +17,12 @@ pub struct JobTracker {
     jobs: HashMap<String, BackgroundJob>,
 }
 
+impl Default for JobTracker {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl JobTracker {
     pub fn new() -> Self {
         Self {

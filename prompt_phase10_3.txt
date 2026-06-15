@@ -1,0 +1,102 @@
+PHASE 10.3 — Deep Extension Auditing / Alpha Constraints
+
+Goal:
+Harden the extension system before broader Alpha usage.
+
+Do not:
+* go back to Phase 9.1
+* redo the extension registry
+* weaken ApprovalGate
+* auto-run extension code
+* auto-start MCP servers
+* auto-run validation recipes
+* auto-install skills globally
+* create a release tag
+
+Tasks:
+
+1. Inspect:
+   * `src/extensions.rs`
+   * `src/capability_registry.rs`
+   * `src/capability_runtime.rs`
+   * extension CLI commands
+   * sample extensions
+   * extension/runtime docs
+
+2. Add extension audit model with:
+   * extension ID
+   * extension path
+   * manifest validity
+   * enabled/disabled state
+   * risk level
+   * capability counts
+   * unsafe paths
+   * suspicious commands
+   * missing files
+   * permission warnings
+   * secret-like metadata warnings
+   * final status: safe / warning / blocked / invalid
+
+3. Add:
+   * `goat extension audit <id>`
+   * `goat extension audit-all`
+
+4. Strengthen enable flow:
+   * run audit before enable
+   * block invalid extensions
+   * require confirmation for warning/high-risk extensions
+   * never silently enable anything
+
+5. Improve deterministic extension risk scoring:
+   * shell metacharacters
+   * network commands
+   * package manager commands
+   * deletion commands
+   * absolute paths
+   * path traversal
+   * `.env`, keys, tokens, credentials
+   * risky MCP commands
+   * risky validation recipes
+   * skills mentioning shell/secret access
+
+6. Add unsafe extension fixtures:
+   * safe extension
+   * path traversal attempt
+   * absolute path reference
+   * suspicious shell command
+   * missing skill file
+   * risky MCP metadata
+   * risky validation recipe
+   * secret-like metadata
+
+7. Add tests:
+   * safe audit passes
+   * traversal blocks
+   * absolute path blocks
+   * missing file warns/blocks
+   * suspicious command raises risk
+   * MCP not started during audit
+   * validation recipe not run during audit
+   * skill not globally installed during audit
+   * invalid extension cannot be enabled
+   * audit-all summarizes correctly
+   * secret-like metadata is redacted or warned
+
+8. Add docs:
+   * `docs/GOAT_EXTENSION_AUDIT.md`
+
+9. Update `goat doctor alpha` if simple:
+   * installed extension count
+   * enabled extension count
+   * audit-all hint
+
+10. Run:
+* `cargo fmt`
+* `cargo check`
+* `cargo test`
+* `cargo build --bin goat`
+* `cargo build --release --bin goat`
+* `scripts/smoke-test-alpha.sh`
+* `scripts/test-real-workspaces.sh`
+
+11. Commit and push only if all checks pass.

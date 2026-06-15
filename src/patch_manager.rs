@@ -10,8 +10,6 @@ pub struct PatchEdit {
     pub new_content: String,
 }
 
-use uuid::Uuid;
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PatchProposal {
     pub patch_id: String,
@@ -35,6 +33,12 @@ pub struct PatchManager {
     storage_dir: PathBuf,
 }
 
+impl Default for PatchManager {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl PatchManager {
     pub fn new() -> Self {
         let storage_dir = dirs::data_dir()
@@ -49,12 +53,11 @@ impl PatchManager {
         let mut patches = Vec::new();
         if let Ok(entries) = fs::read_dir(&self.storage_dir) {
             for entry in entries.flatten() {
-                if entry.path().extension().map_or(false, |ext| ext == "json") {
-                    if let Ok(content) = fs::read_to_string(entry.path()) {
-                        if let Ok(patch) = serde_json::from_str::<PatchProposal>(&content) {
-                            patches.push(patch);
-                        }
-                    }
+                if entry.path().extension().is_some_and(|ext| ext == "json")
+                    && let Ok(content) = fs::read_to_string(entry.path())
+                    && let Ok(patch) = serde_json::from_str::<PatchProposal>(&content)
+                {
+                    patches.push(patch);
                 }
             }
         }
@@ -64,12 +67,11 @@ impl PatchManager {
 
     pub fn get_patch(&self, id: &str) -> Option<PatchProposal> {
         let path = self.storage_dir.join(format!("{}.json", id));
-        if path.exists() {
-            if let Ok(content) = fs::read_to_string(&path) {
-                if let Ok(patch) = serde_json::from_str::<PatchProposal>(&content) {
-                    return Some(patch);
-                }
-            }
+        if path.exists()
+            && let Ok(content) = fs::read_to_string(&path)
+            && let Ok(patch) = serde_json::from_str::<PatchProposal>(&content)
+        {
+            return Some(patch);
         }
         None
     }
@@ -152,7 +154,7 @@ impl PatchManager {
         let (_risk_score, risk_level, estimated_impact) =
             assess_patch_risk(&target_file, original_content.is_empty(), diff_lines);
 
-        let suggested_validation = suggest_validation_command(&target_file, &project);
+        let suggested_validation = suggest_validation_command(&target_file, project);
 
         let patch = PatchProposal {
             patch_id: uuid::Uuid::new_v4().to_string()[..8].to_string(),
@@ -217,13 +219,13 @@ impl PatchManager {
         }
 
         // Checkpoint before apply if required
-        if patch.checkpoint_required {
-            if let Some(mgr) = cp_mgr {
-                let cp = mgr
-                    .create_checkpoint(project_root, &format!("Before patch {}", patch.patch_id))
-                    .context("Failed to create pre-patch checkpoint")?;
-                patch.checkpoint_id = Some(cp.id);
-            }
+        if patch.checkpoint_required
+            && let Some(mgr) = cp_mgr
+        {
+            let cp = mgr
+                .create_checkpoint(project_root, &format!("Before patch {}", patch.patch_id))
+                .context("Failed to create pre-patch checkpoint")?;
+            patch.checkpoint_id = Some(cp.id);
         }
 
         // Apply

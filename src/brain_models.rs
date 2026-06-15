@@ -97,7 +97,9 @@ pub struct BrainIndexStats {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum BrainSearchMode {
+    #[default]
     Keyword,
     Fuzzy,
     Semantic,
@@ -105,12 +107,6 @@ pub enum BrainSearchMode {
     Recent,
     Agent,
     Project,
-}
-
-impl Default for BrainSearchMode {
-    fn default() -> Self {
-        BrainSearchMode::Keyword
-    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

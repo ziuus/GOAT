@@ -24,7 +24,7 @@ impl QuickAccessParser {
                             format!("/agents {}", args)
                         }
                     }
-                    "prime" => format!("/agents list"), // or something equivalent
+                    "prime" => "/agents list".to_string(), // or something equivalent
                     "specialists" => {
                         if args.is_empty() {
                             "/agents list".to_string()
@@ -94,7 +94,7 @@ impl QuickAccessParser {
                 let args = if parts.len() > 1 { parts[1] } else { "" };
 
                 match cmd {
-                    "recipes" => format!("/recipes"),
+                    "recipes" => "/recipes".to_string(),
                     "run" => format!("/recipes run {}", args),
                     "plan" => format!("/recipes plan {}", args),
                     "activate" => format!("/hooks activate {}", args),

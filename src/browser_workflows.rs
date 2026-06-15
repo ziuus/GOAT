@@ -1,13 +1,8 @@
-use crate::browser_adapter::{
-    BrowserActionKind, BrowserActionResult, BrowserAdapterManager, BrowserObservation,
-    BrowserScreenshot,
-};
+use crate::browser_adapter::{BrowserActionResult, BrowserAdapterManager, BrowserObservation};
 use anyhow::{Result, anyhow};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
-use tokio::sync::Mutex;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "snake_case")]

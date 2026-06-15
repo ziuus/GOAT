@@ -2,12 +2,11 @@
 use crate::brain_index::BrainIndexManager;
 use crate::llm::LlmRouter;
 use crate::models::ModelChain;
-use crate::reports::ReportManager;
 use anyhow::{Result, anyhow};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use uuid::Uuid;
 
 // Enum matching requirements
@@ -168,7 +167,7 @@ impl SocializerAgent {
         let base_dir = home.join(".local/share/goat/agents/prime/socializer");
         fs::create_dir_all(&base_dir)?;
 
-        let mut agent = Self {
+        let agent = Self {
             base_dir,
             profiles: HashMap::new(),
             drafts: HashMap::new(),

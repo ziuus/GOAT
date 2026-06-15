@@ -1,9 +1,8 @@
 use anyhow::{Result, anyhow};
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use uuid::Uuid;
 
 use crate::brain_index::BrainIndexManager;
@@ -161,12 +160,11 @@ impl DesignerAgent {
         for entry in fs::read_dir(dir)? {
             let entry = entry?;
             let path = entry.path();
-            if path.extension().unwrap_or_default() == "json" {
-                if let Ok(content) = fs::read_to_string(&path) {
-                    if let Ok(rev) = serde_json::from_str::<DesignerReview>(&content) {
-                        out.push(rev);
-                    }
-                }
+            if path.extension().unwrap_or_default() == "json"
+                && let Ok(content) = fs::read_to_string(&path)
+                && let Ok(rev) = serde_json::from_str::<DesignerReview>(&content)
+            {
+                out.push(rev);
             }
         }
         Ok(out)
@@ -299,7 +297,7 @@ impl DesignerAgent {
         if !dir.exists() {
             fs::create_dir_all(&dir)?;
         }
-        let path = dir.join(format!("handoff_{}.json", Uuid::new_v4().to_string()));
+        let path = dir.join(format!("handoff_{}.json", Uuid::new_v4()));
         fs::write(path, serde_json::to_string_pretty(&handoff)?)?;
 
         Ok(handoff)

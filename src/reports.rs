@@ -1,7 +1,7 @@
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -110,20 +110,14 @@ impl ReportManager {
         let mut reports = Vec::new();
         if let Ok(entries) = fs::read_dir(&self.reports_dir) {
             for entry in entries.flatten() {
-                if let Ok(file_type) = entry.file_type() {
-                    if file_type.is_file() {
-                        if let Some(ext) = entry.path().extension() {
-                            if ext == "json" {
-                                if let Ok(contents) = fs::read_to_string(entry.path()) {
-                                    if let Ok(report) =
-                                        serde_json::from_str::<ReportOutput>(&contents)
-                                    {
-                                        reports.push(report);
-                                    }
-                                }
-                            }
-                        }
-                    }
+                if let Ok(file_type) = entry.file_type()
+                    && file_type.is_file()
+                    && let Some(ext) = entry.path().extension()
+                    && ext == "json"
+                    && let Ok(contents) = fs::read_to_string(entry.path())
+                    && let Ok(report) = serde_json::from_str::<ReportOutput>(&contents)
+                {
+                    reports.push(report);
                 }
             }
         }

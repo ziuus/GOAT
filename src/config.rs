@@ -613,15 +613,15 @@ impl Config {
         };
 
         // Check permissions on existing config files.
-        if path.exists() {
-            if let Some(mode) = crate::paths::check_config_permissions(path) {
-                warnings.push(format!(
+        if path.exists()
+            && let Some(mode) = crate::paths::check_config_permissions(path)
+        {
+            warnings.push(format!(
                     "[SECURITY] Config file has unsafe permissions (mode {:o}): {}  — run: chmod 600 {}",
                     mode,
                     path.display(),
                     path.display()
                 ));
-            }
         }
 
         // Validate LLM config.
@@ -659,18 +659,18 @@ impl Config {
                         warnings.push(format!("[CONFIG] Failed to parse {}", mcp_json.display()));
                     }
                 }
-            } else if mcp_toml.exists() {
-                if let Ok(content) = fs::read_to_string(&mcp_toml) {
-                    if let Ok(parsed) = toml::from_str::<McpFile>(&content) {
-                        for (k, v) in parsed.mcpServers {
-                            config.mcp_servers.insert(k, v);
-                        }
-                        for (k, v) in parsed.servers {
-                            config.mcp_servers.insert(k, v);
-                        }
-                    } else {
-                        warnings.push(format!("[CONFIG] Failed to parse {}", mcp_toml.display()));
+            } else if mcp_toml.exists()
+                && let Ok(content) = fs::read_to_string(&mcp_toml)
+            {
+                if let Ok(parsed) = toml::from_str::<McpFile>(&content) {
+                    for (k, v) in parsed.mcpServers {
+                        config.mcp_servers.insert(k, v);
                     }
+                    for (k, v) in parsed.servers {
+                        config.mcp_servers.insert(k, v);
+                    }
+                } else {
+                    warnings.push(format!("[CONFIG] Failed to parse {}", mcp_toml.display()));
                 }
             }
         }
@@ -691,32 +691,33 @@ impl Config {
         path.push("opencode");
         path.push("opencode.json");
 
-        if let Ok(content) = fs::read_to_string(&path) {
-            if let Ok(json) = serde_json::from_str::<serde_json::Value>(&content) {
-                if let Some(key) = json
-                    .pointer("/provider/freellmapi/options/apiKey")
+        if let Ok(content) = fs::read_to_string(&path)
+            && let Ok(json) = serde_json::from_str::<serde_json::Value>(&content)
+        {
+            if let Some(key) = json
+                .pointer("/provider/freellmapi/options/apiKey")
+                .and_then(|v| v.as_str())
+                && !key.is_empty()
+                && !key.starts_with("{env:")
+            {
+                let url = json
+                    .pointer("/provider/freellmapi/options/baseURL")
                     .and_then(|v| v.as_str())
-                {
-                    if !key.is_empty() && !key.starts_with("{env:") {
-                        let url = json
-                            .pointer("/provider/freellmapi/options/baseURL")
-                            .and_then(|v| v.as_str())
-                            .unwrap_or("http://localhost:5999/v1");
-                        return Some((key.to_string(), url.to_string()));
-                    }
-                }
-                if let Some(key) = json
-                    .pointer("/provider/omnichat/options/apiKey")
+                    .unwrap_or("http://localhost:5999/v1");
+                return Some((key.to_string(), url.to_string()));
+            }
+            if let Some(key) = json
+                .pointer("/provider/omnichat/options/apiKey")
+                .and_then(|v| v.as_str())
+                && !key.is_empty()
+                && key != "***"
+                && !key.starts_with("{env:")
+            {
+                let url = json
+                    .pointer("/provider/omnichat/options/baseURL")
                     .and_then(|v| v.as_str())
-                {
-                    if !key.is_empty() && key != "***" && !key.starts_with("{env:") {
-                        let url = json
-                            .pointer("/provider/omnichat/options/baseURL")
-                            .and_then(|v| v.as_str())
-                            .unwrap_or("https://api.openai.com/v1");
-                        return Some((key.to_string(), url.to_string()));
-                    }
-                }
+                    .unwrap_or("https://api.openai.com/v1");
+                return Some((key.to_string(), url.to_string()));
             }
         }
         None
@@ -733,10 +734,8 @@ fn maybe_apply_fallback_key(mut config: Config) -> Config {
         || std::env::var("GROQ_API_KEY").is_ok()
         || std::env::var("OPENROUTER_API_KEY").is_ok();
 
-    if !has_any_key {
-        if let Some((key, _url)) = Config::get_fallback_api_key() {
-            config.keys.openai_api_key = Some(key);
-        }
+    if !has_any_key && let Some((key, _url)) = Config::get_fallback_api_key() {
+        config.keys.openai_api_key = Some(key);
     }
     config
 }
@@ -1403,17 +1402,13 @@ impl Default for VoiceConfig {
 
 #[derive(Debug, Deserialize, Serialize, Clone, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
+#[derive(Default)]
 pub enum ApprovalProfile {
+    #[default]
     Strict,
     Balanced,
     ValidationFast,
     AuditOnly,
-}
-
-impl Default for ApprovalProfile {
-    fn default() -> Self {
-        Self::Strict
-    }
 }
 
 impl std::str::FromStr for ApprovalProfile {

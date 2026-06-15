@@ -113,7 +113,7 @@ impl LlmRouter {
 
         let mut registry =
             crate::providers::ModelProviderRegistry::new(config.model_routing.clone());
-        for (_, p_cfg) in &config.providers {
+        for p_cfg in config.providers.values() {
             registry.register(p_cfg.clone());
         }
 

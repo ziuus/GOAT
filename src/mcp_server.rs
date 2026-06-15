@@ -1,5 +1,5 @@
 use anyhow::Result;
-use serde_json::{Value, json};
+use serde_json::json;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tracing::{debug, error, info};
 
@@ -7,7 +7,7 @@ use crate::mcp::{JsonRpcRequest, JsonRpcResponse};
 use crate::runtime::GoatRuntime;
 
 /// Run the MCP server loop over stdin/stdout.
-pub async fn run(mut rt: GoatRuntime) -> Result<()> {
+pub async fn run(rt: GoatRuntime) -> Result<()> {
     info!("Starting GOAT MCP Server on stdio");
 
     let stdin = tokio::io::stdin();

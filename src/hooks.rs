@@ -3,7 +3,7 @@ use std::process::Stdio;
 use tokio::process::Command;
 
 use crate::approval::{ApprovalDecision, ApprovalGate, ApprovalRequest, RiskLevel};
-use crate::config::{HookRuleConfig, HooksConfig};
+use crate::config::HooksConfig;
 use crate::paths::GoatPaths;
 
 pub struct HooksManager {

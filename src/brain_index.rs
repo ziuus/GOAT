@@ -1,10 +1,9 @@
-use anyhow::{Result, anyhow};
+use anyhow::Result;
 use chrono::Utc;
-use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use tracing::{error, info, warn};
+use tracing::{info, warn};
 
 use crate::config::BrainIndexConfig;
 use crate::embeddings::{EmbeddingProvider, EmbeddingVector, create_provider};
@@ -80,7 +79,7 @@ impl BrainIndexManager {
         self.ingest_timeline(&mut docs);
         self.ingest_runtime(&mut docs);
 
-        let mut out = String::new();
+        let _out = String::new();
         if self.config.deep_ingestion {
             if self.config.index_recipes {
                 self.ingest_dir(
@@ -165,12 +164,12 @@ impl BrainIndexManager {
 
     async fn rebuild_embeddings(&self, docs: &[BrainDocument]) -> Result<()> {
         let mut existing_vectors = HashMap::new();
-        if self.vector_file.exists() {
-            if let Ok(content) = fs::read_to_string(&self.vector_file) {
-                for line in content.lines().filter(|l| !l.trim().is_empty()) {
-                    if let Ok(vec) = serde_json::from_str::<EmbeddingVector>(line) {
-                        existing_vectors.insert(vec.document_id.clone(), vec);
-                    }
+        if self.vector_file.exists()
+            && let Ok(content) = fs::read_to_string(&self.vector_file)
+        {
+            for line in content.lines().filter(|l| !l.trim().is_empty()) {
+                if let Ok(vec) = serde_json::from_str::<EmbeddingVector>(line) {
+                    existing_vectors.insert(vec.document_id.clone(), vec);
                 }
             }
         }
@@ -187,11 +186,11 @@ impl BrainIndexManager {
             );
             let hash_val = self.hash_text(&combined_text);
 
-            if let Some(existing) = existing_vectors.get(&doc.id) {
-                if existing.content_hash == hash_val {
-                    out_vectors.push(existing.clone());
-                    continue;
-                }
+            if let Some(existing) = existing_vectors.get(&doc.id)
+                && existing.content_hash == hash_val
+            {
+                out_vectors.push(existing.clone());
+                continue;
             }
 
             match self.provider.generate(&combined_text).await {
@@ -238,36 +237,35 @@ impl BrainIndexManager {
             .data_dir
             .join("promptforge")
             .join("history.jsonl");
-        if pf_history_file.exists() {
-            if let Ok(content) = std::fs::read_to_string(&pf_history_file) {
-                if !self.contains_secrets(&content) {
-                    docs.push(BrainDocument {
-                        id: "global_promptforge_history".to_string(),
-                        kind: BrainDocumentKind::PromptForgeHistory,
-                        title: "PromptForge History".to_string(),
-                        summary: "Global system PromptForge history".to_string(),
-                        body: self.truncate(&content),
-                        tags: vec!["promptforge".to_string(), "history".to_string()],
-                        source: BrainSourceRef {
-                            source_kind: BrainDocumentKind::PromptForgeHistory,
-                            source_id: "global_promptforge_history".to_string(),
-                            source_path: Some(pf_history_file.to_string_lossy().to_string()),
-                            source_title: "PromptForge History".to_string(),
-                            source_agent: None,
-                            source_project: None,
-                            content_hash: self.hash_text(&content),
-                            created_at: chrono::Utc::now().to_rfc3339(),
-                            updated_at: chrono::Utc::now().to_rfc3339(),
-                            timeline_refs: vec![],
-                            report_refs: vec![],
-                            runtime_refs: vec![],
-                            collaboration_refs: vec![],
-                        },
-                        redaction_status: "clean".to_string(),
-                        trust_level: TrustLevel::TrustedLocal,
-                    });
-                }
-            }
+        if pf_history_file.exists()
+            && let Ok(content) = std::fs::read_to_string(&pf_history_file)
+            && !self.contains_secrets(&content)
+        {
+            docs.push(BrainDocument {
+                id: "global_promptforge_history".to_string(),
+                kind: BrainDocumentKind::PromptForgeHistory,
+                title: "PromptForge History".to_string(),
+                summary: "Global system PromptForge history".to_string(),
+                body: self.truncate(&content),
+                tags: vec!["promptforge".to_string(), "history".to_string()],
+                source: BrainSourceRef {
+                    source_kind: BrainDocumentKind::PromptForgeHistory,
+                    source_id: "global_promptforge_history".to_string(),
+                    source_path: Some(pf_history_file.to_string_lossy().to_string()),
+                    source_title: "PromptForge History".to_string(),
+                    source_agent: None,
+                    source_project: None,
+                    content_hash: self.hash_text(&content),
+                    created_at: chrono::Utc::now().to_rfc3339(),
+                    updated_at: chrono::Utc::now().to_rfc3339(),
+                    timeline_refs: vec![],
+                    report_refs: vec![],
+                    runtime_refs: vec![],
+                    collaboration_refs: vec![],
+                },
+                redaction_status: "clean".to_string(),
+                trust_level: TrustLevel::TrustedLocal,
+            });
         }
 
         let pf_templates = crate::promptforge::PromptForgeTemplateLibrary::new();
@@ -318,71 +316,69 @@ impl BrainIndexManager {
             .into_iter()
             .filter_map(|e| e.ok())
         {
-            if entry.file_name() == "SKILL.md" {
-                if let Ok(content) = fs::read_to_string(entry.path()) {
-                    if !self.contains_secrets(&content) {
-                        docs.push(BrainDocument {
-                            id: format!("skill_{}", docs.len()),
-                            kind: BrainDocumentKind::Skill,
-                            title: "Local Skill".to_string(),
-                            summary: "A local skill definition".to_string(),
-                            body: self.truncate(&content),
-                            tags: vec!["skill".to_string()],
-                            source: BrainSourceRef {
-                                source_kind: BrainDocumentKind::Skill,
-                                source_id: format!("skill_{}", docs.len()),
-                                source_path: Some(entry.path().to_string_lossy().to_string()),
-                                source_title: "Local Skill".to_string(),
-                                source_agent: None,
-                                source_project: None,
-                                content_hash: self.hash_text(&content),
-                                created_at: Utc::now().to_rfc3339(),
-                                updated_at: Utc::now().to_rfc3339(),
-                                timeline_refs: vec![],
-                                report_refs: vec![],
-                                runtime_refs: vec![],
-                                collaboration_refs: vec![],
-                            },
-                            redaction_status: "clean".to_string(),
-                            trust_level: TrustLevel::TrustedLocal,
-                        });
-                    }
-                }
+            if entry.file_name() == "SKILL.md"
+                && let Ok(content) = fs::read_to_string(entry.path())
+                && !self.contains_secrets(&content)
+            {
+                docs.push(BrainDocument {
+                    id: format!("skill_{}", docs.len()),
+                    kind: BrainDocumentKind::Skill,
+                    title: "Local Skill".to_string(),
+                    summary: "A local skill definition".to_string(),
+                    body: self.truncate(&content),
+                    tags: vec!["skill".to_string()],
+                    source: BrainSourceRef {
+                        source_kind: BrainDocumentKind::Skill,
+                        source_id: format!("skill_{}", docs.len()),
+                        source_path: Some(entry.path().to_string_lossy().to_string()),
+                        source_title: "Local Skill".to_string(),
+                        source_agent: None,
+                        source_project: None,
+                        content_hash: self.hash_text(&content),
+                        created_at: Utc::now().to_rfc3339(),
+                        updated_at: Utc::now().to_rfc3339(),
+                        timeline_refs: vec![],
+                        report_refs: vec![],
+                        runtime_refs: vec![],
+                        collaboration_refs: vec![],
+                    },
+                    redaction_status: "clean".to_string(),
+                    trust_level: TrustLevel::TrustedLocal,
+                });
             }
         }
     }
 
     fn ingest_memory(&self, docs: &mut Vec<BrainDocument>) {
-        if self.paths.memory_file.exists() {
-            if let Ok(content) = fs::read_to_string(&self.paths.memory_file) {
-                if !self.contains_secrets(&content) {
-                    docs.push(BrainDocument {
-                        id: "global_memory".to_string(),
-                        kind: BrainDocumentKind::Memory,
-                        title: "Global Memory".to_string(),
-                        summary: "Global system memory context".to_string(),
-                        body: self.truncate(&content),
-                        tags: vec!["memory".to_string()],
-                        source: BrainSourceRef {
-                            source_kind: BrainDocumentKind::Memory,
-                            source_id: "global_memory".to_string(),
-                            source_path: Some(self.paths.memory_file.to_string_lossy().to_string()),
-                            source_title: "Global Memory".to_string(),
-                            source_agent: None,
-                            source_project: None,
-                            content_hash: self.hash_text(&content),
-                            created_at: Utc::now().to_rfc3339(),
-                            updated_at: Utc::now().to_rfc3339(),
-                            timeline_refs: vec![],
-                            report_refs: vec![],
-                            runtime_refs: vec![],
-                            collaboration_refs: vec![],
-                        },
-                        redaction_status: "clean".to_string(),
-                        trust_level: TrustLevel::TrustedLocal,
-                    });
-                }
-            }
+        if self.paths.memory_file.exists()
+            && let Ok(content) = fs::read_to_string(&self.paths.memory_file)
+            && !self.contains_secrets(&content)
+        {
+            docs.push(BrainDocument {
+                id: "global_memory".to_string(),
+                kind: BrainDocumentKind::Memory,
+                title: "Global Memory".to_string(),
+                summary: "Global system memory context".to_string(),
+                body: self.truncate(&content),
+                tags: vec!["memory".to_string()],
+                source: BrainSourceRef {
+                    source_kind: BrainDocumentKind::Memory,
+                    source_id: "global_memory".to_string(),
+                    source_path: Some(self.paths.memory_file.to_string_lossy().to_string()),
+                    source_title: "Global Memory".to_string(),
+                    source_agent: None,
+                    source_project: None,
+                    content_hash: self.hash_text(&content),
+                    created_at: Utc::now().to_rfc3339(),
+                    updated_at: Utc::now().to_rfc3339(),
+                    timeline_refs: vec![],
+                    report_refs: vec![],
+                    runtime_refs: vec![],
+                    collaboration_refs: vec![],
+                },
+                redaction_status: "clean".to_string(),
+                trust_level: TrustLevel::TrustedLocal,
+            });
         }
     }
 
@@ -402,36 +398,35 @@ impl BrainIndexManager {
             .into_iter()
             .filter_map(|e| e.ok())
         {
-            if entry.file_name().to_string_lossy() == target_file {
-                if let Ok(content) = fs::read_to_string(entry.path()) {
-                    if !self.contains_secrets(&content) {
-                        docs.push(BrainDocument {
-                            id: format!("{:?}_{}", kind, docs.len()),
-                            kind: kind.clone(),
-                            title: format!("{} Source", title_prefix),
-                            summary: format!("Indexed content from {}", target_file),
-                            body: self.truncate(&content),
-                            tags: vec![format!("{:?}", kind).to_lowercase()],
-                            source: BrainSourceRef {
-                                source_kind: kind.clone(),
-                                source_id: format!("{:?}_{}", kind, docs.len()),
-                                source_path: Some(entry.path().to_string_lossy().to_string()),
-                                source_title: format!("{} Source", title_prefix),
-                                source_agent: None,
-                                source_project: None,
-                                content_hash: self.hash_text(&content),
-                                created_at: Utc::now().to_rfc3339(),
-                                updated_at: Utc::now().to_rfc3339(),
-                                timeline_refs: vec![],
-                                report_refs: vec![],
-                                runtime_refs: vec![],
-                                collaboration_refs: vec![],
-                            },
-                            redaction_status: "clean".to_string(),
-                            trust_level: trust_level.clone(),
-                        });
-                    }
-                }
+            if entry.file_name().to_string_lossy() == target_file
+                && let Ok(content) = fs::read_to_string(entry.path())
+                && !self.contains_secrets(&content)
+            {
+                docs.push(BrainDocument {
+                    id: format!("{:?}_{}", kind, docs.len()),
+                    kind: kind.clone(),
+                    title: format!("{} Source", title_prefix),
+                    summary: format!("Indexed content from {}", target_file),
+                    body: self.truncate(&content),
+                    tags: vec![format!("{:?}", kind).to_lowercase()],
+                    source: BrainSourceRef {
+                        source_kind: kind.clone(),
+                        source_id: format!("{:?}_{}", kind, docs.len()),
+                        source_path: Some(entry.path().to_string_lossy().to_string()),
+                        source_title: format!("{} Source", title_prefix),
+                        source_agent: None,
+                        source_project: None,
+                        content_hash: self.hash_text(&content),
+                        created_at: Utc::now().to_rfc3339(),
+                        updated_at: Utc::now().to_rfc3339(),
+                        timeline_refs: vec![],
+                        report_refs: vec![],
+                        runtime_refs: vec![],
+                        collaboration_refs: vec![],
+                    },
+                    redaction_status: "clean".to_string(),
+                    trust_level: trust_level.clone(),
+                });
             }
         }
     }
@@ -455,37 +450,35 @@ impl BrainIndexManager {
             if entry
                 .path()
                 .extension()
-                .map_or(false, |e| e == "md" || e == "json")
+                .is_some_and(|e| e == "md" || e == "json")
+                && let Ok(content) = fs::read_to_string(entry.path())
+                && !self.contains_secrets(&content)
             {
-                if let Ok(content) = fs::read_to_string(entry.path()) {
-                    if !self.contains_secrets(&content) {
-                        docs.push(BrainDocument {
-                            id: format!("report_{}", docs.len()),
-                            kind: BrainDocumentKind::Report,
-                            title: entry.file_name().to_string_lossy().to_string(),
-                            summary: "System Report".to_string(),
-                            body: self.truncate(&content),
-                            tags: vec!["report".to_string()],
-                            source: BrainSourceRef {
-                                source_kind: BrainDocumentKind::Report,
-                                source_id: format!("report_{}", docs.len()),
-                                source_path: Some(entry.path().to_string_lossy().to_string()),
-                                source_title: "Report".to_string(),
-                                source_agent: None,
-                                source_project: None,
-                                content_hash: self.hash_text(&content),
-                                created_at: Utc::now().to_rfc3339(),
-                                updated_at: Utc::now().to_rfc3339(),
-                                timeline_refs: vec![],
-                                report_refs: vec![],
-                                runtime_refs: vec![],
-                                collaboration_refs: vec![],
-                            },
-                            redaction_status: "clean".to_string(),
-                            trust_level: TrustLevel::TrustedLocal,
-                        });
-                    }
-                }
+                docs.push(BrainDocument {
+                    id: format!("report_{}", docs.len()),
+                    kind: BrainDocumentKind::Report,
+                    title: entry.file_name().to_string_lossy().to_string(),
+                    summary: "System Report".to_string(),
+                    body: self.truncate(&content),
+                    tags: vec!["report".to_string()],
+                    source: BrainSourceRef {
+                        source_kind: BrainDocumentKind::Report,
+                        source_id: format!("report_{}", docs.len()),
+                        source_path: Some(entry.path().to_string_lossy().to_string()),
+                        source_title: "Report".to_string(),
+                        source_agent: None,
+                        source_project: None,
+                        content_hash: self.hash_text(&content),
+                        created_at: Utc::now().to_rfc3339(),
+                        updated_at: Utc::now().to_rfc3339(),
+                        timeline_refs: vec![],
+                        report_refs: vec![],
+                        runtime_refs: vec![],
+                        collaboration_refs: vec![],
+                    },
+                    redaction_status: "clean".to_string(),
+                    trust_level: TrustLevel::TrustedLocal,
+                });
             }
         }
     }
@@ -496,36 +489,35 @@ impl BrainIndexManager {
             .into_iter()
             .filter_map(|e| e.ok())
         {
-            if entry.path().extension().map_or(false, |e| e == "jsonl") {
-                if let Ok(content) = fs::read_to_string(entry.path()) {
-                    if !self.contains_secrets(&content) {
-                        docs.push(BrainDocument {
-                            id: format!("timeline_{}", docs.len()),
-                            kind: BrainDocumentKind::TimelineEvent,
-                            title: "Timeline Event Log".to_string(),
-                            summary: "Timeline data".to_string(),
-                            body: self.truncate(&content),
-                            tags: vec!["timeline".to_string()],
-                            source: BrainSourceRef {
-                                source_kind: BrainDocumentKind::TimelineEvent,
-                                source_id: format!("timeline_{}", docs.len()),
-                                source_path: Some(entry.path().to_string_lossy().to_string()),
-                                source_title: "Timeline".to_string(),
-                                source_agent: None,
-                                source_project: None,
-                                content_hash: self.hash_text(&content),
-                                created_at: Utc::now().to_rfc3339(),
-                                updated_at: Utc::now().to_rfc3339(),
-                                timeline_refs: vec![],
-                                report_refs: vec![],
-                                runtime_refs: vec![],
-                                collaboration_refs: vec![],
-                            },
-                            redaction_status: "clean".to_string(),
-                            trust_level: TrustLevel::TrustedLocal,
-                        });
-                    }
-                }
+            if entry.path().extension().is_some_and(|e| e == "jsonl")
+                && let Ok(content) = fs::read_to_string(entry.path())
+                && !self.contains_secrets(&content)
+            {
+                docs.push(BrainDocument {
+                    id: format!("timeline_{}", docs.len()),
+                    kind: BrainDocumentKind::TimelineEvent,
+                    title: "Timeline Event Log".to_string(),
+                    summary: "Timeline data".to_string(),
+                    body: self.truncate(&content),
+                    tags: vec!["timeline".to_string()],
+                    source: BrainSourceRef {
+                        source_kind: BrainDocumentKind::TimelineEvent,
+                        source_id: format!("timeline_{}", docs.len()),
+                        source_path: Some(entry.path().to_string_lossy().to_string()),
+                        source_title: "Timeline".to_string(),
+                        source_agent: None,
+                        source_project: None,
+                        content_hash: self.hash_text(&content),
+                        created_at: Utc::now().to_rfc3339(),
+                        updated_at: Utc::now().to_rfc3339(),
+                        timeline_refs: vec![],
+                        report_refs: vec![],
+                        runtime_refs: vec![],
+                        collaboration_refs: vec![],
+                    },
+                    redaction_status: "clean".to_string(),
+                    trust_level: TrustLevel::TrustedLocal,
+                });
             }
         }
     }
@@ -539,36 +531,35 @@ impl BrainIndexManager {
             .into_iter()
             .filter_map(|e| e.ok())
         {
-            if entry.path().is_file() {
-                if let Ok(content) = fs::read_to_string(entry.path()) {
-                    if !self.contains_secrets(&content) {
-                        docs.push(BrainDocument {
-                            id: format!("job_{}", docs.len()),
-                            kind: BrainDocumentKind::RuntimeJob,
-                            title: entry.file_name().to_string_lossy().to_string(),
-                            summary: "Runtime Job".to_string(),
-                            body: self.truncate(&content),
-                            tags: vec!["job".to_string(), "runtime".to_string()],
-                            source: BrainSourceRef {
-                                source_kind: BrainDocumentKind::RuntimeJob,
-                                source_id: format!("job_{}", docs.len()),
-                                source_path: Some(entry.path().to_string_lossy().to_string()),
-                                source_title: "Job".to_string(),
-                                source_agent: None,
-                                source_project: None,
-                                content_hash: self.hash_text(&content),
-                                created_at: Utc::now().to_rfc3339(),
-                                updated_at: Utc::now().to_rfc3339(),
-                                timeline_refs: vec![],
-                                report_refs: vec![],
-                                runtime_refs: vec![],
-                                collaboration_refs: vec![],
-                            },
-                            redaction_status: "clean".to_string(),
-                            trust_level: TrustLevel::TrustedLocal,
-                        });
-                    }
-                }
+            if entry.path().is_file()
+                && let Ok(content) = fs::read_to_string(entry.path())
+                && !self.contains_secrets(&content)
+            {
+                docs.push(BrainDocument {
+                    id: format!("job_{}", docs.len()),
+                    kind: BrainDocumentKind::RuntimeJob,
+                    title: entry.file_name().to_string_lossy().to_string(),
+                    summary: "Runtime Job".to_string(),
+                    body: self.truncate(&content),
+                    tags: vec!["job".to_string(), "runtime".to_string()],
+                    source: BrainSourceRef {
+                        source_kind: BrainDocumentKind::RuntimeJob,
+                        source_id: format!("job_{}", docs.len()),
+                        source_path: Some(entry.path().to_string_lossy().to_string()),
+                        source_title: "Job".to_string(),
+                        source_agent: None,
+                        source_project: None,
+                        content_hash: self.hash_text(&content),
+                        created_at: Utc::now().to_rfc3339(),
+                        updated_at: Utc::now().to_rfc3339(),
+                        timeline_refs: vec![],
+                        report_refs: vec![],
+                        runtime_refs: vec![],
+                        collaboration_refs: vec![],
+                    },
+                    redaction_status: "clean".to_string(),
+                    trust_level: TrustLevel::TrustedLocal,
+                });
             }
         }
 
@@ -577,36 +568,35 @@ impl BrainIndexManager {
             .into_iter()
             .filter_map(|e| e.ok())
         {
-            if entry.path().is_file() {
-                if let Ok(content) = fs::read_to_string(entry.path()) {
-                    if !self.contains_secrets(&content) {
-                        docs.push(BrainDocument {
-                            id: format!("artifact_{}", docs.len()),
-                            kind: BrainDocumentKind::RuntimeArtifact,
-                            title: entry.file_name().to_string_lossy().to_string(),
-                            summary: "Runtime Artifact".to_string(),
-                            body: self.truncate(&content),
-                            tags: vec!["artifact".to_string(), "runtime".to_string()],
-                            source: BrainSourceRef {
-                                source_kind: BrainDocumentKind::RuntimeArtifact,
-                                source_id: format!("artifact_{}", docs.len()),
-                                source_path: Some(entry.path().to_string_lossy().to_string()),
-                                source_title: "Artifact".to_string(),
-                                source_agent: None,
-                                source_project: None,
-                                content_hash: self.hash_text(&content),
-                                created_at: Utc::now().to_rfc3339(),
-                                updated_at: Utc::now().to_rfc3339(),
-                                timeline_refs: vec![],
-                                report_refs: vec![],
-                                runtime_refs: vec![],
-                                collaboration_refs: vec![],
-                            },
-                            redaction_status: "clean".to_string(),
-                            trust_level: TrustLevel::TrustedLocal,
-                        });
-                    }
-                }
+            if entry.path().is_file()
+                && let Ok(content) = fs::read_to_string(entry.path())
+                && !self.contains_secrets(&content)
+            {
+                docs.push(BrainDocument {
+                    id: format!("artifact_{}", docs.len()),
+                    kind: BrainDocumentKind::RuntimeArtifact,
+                    title: entry.file_name().to_string_lossy().to_string(),
+                    summary: "Runtime Artifact".to_string(),
+                    body: self.truncate(&content),
+                    tags: vec!["artifact".to_string(), "runtime".to_string()],
+                    source: BrainSourceRef {
+                        source_kind: BrainDocumentKind::RuntimeArtifact,
+                        source_id: format!("artifact_{}", docs.len()),
+                        source_path: Some(entry.path().to_string_lossy().to_string()),
+                        source_title: "Artifact".to_string(),
+                        source_agent: None,
+                        source_project: None,
+                        content_hash: self.hash_text(&content),
+                        created_at: Utc::now().to_rfc3339(),
+                        updated_at: Utc::now().to_rfc3339(),
+                        timeline_refs: vec![],
+                        report_refs: vec![],
+                        runtime_refs: vec![],
+                        collaboration_refs: vec![],
+                    },
+                    redaction_status: "clean".to_string(),
+                    trust_level: TrustLevel::TrustedLocal,
+                });
             }
         }
     }
@@ -622,10 +612,10 @@ impl BrainIndexManager {
 
         for line in content.lines().filter(|l| !l.trim().is_empty()) {
             if let Ok(doc) = serde_json::from_str::<BrainDocument>(line) {
-                if let Some(filters) = &query.kind_filter {
-                    if !filters.contains(&doc.kind) {
-                        continue;
-                    }
+                if let Some(filters) = &query.kind_filter
+                    && !filters.contains(&doc.kind)
+                {
+                    continue;
                 }
                 all_docs.push(doc);
             }
@@ -636,19 +626,19 @@ impl BrainIndexManager {
         let mut query_vec = None;
         if (query.mode == BrainSearchMode::Semantic || query.mode == BrainSearchMode::Hybrid)
             && self.provider.kind() != crate::embeddings::EmbeddingProviderKind::None
+            && let Ok(v) = self.provider.generate(&query.q).await
         {
-            if let Ok(v) = self.provider.generate(&query.q).await {
-                query_vec = Some(v);
-            }
+            query_vec = Some(v);
         }
 
         let mut vectors_map = HashMap::new();
-        if query_vec.is_some() && self.vector_file.exists() {
-            if let Ok(vc) = fs::read_to_string(&self.vector_file) {
-                for line in vc.lines().filter(|l| !l.trim().is_empty()) {
-                    if let Ok(vec) = serde_json::from_str::<EmbeddingVector>(line) {
-                        vectors_map.insert(vec.document_id.clone(), vec.vector);
-                    }
+        if query_vec.is_some()
+            && self.vector_file.exists()
+            && let Ok(vc) = fs::read_to_string(&self.vector_file)
+        {
+            for line in vc.lines().filter(|l| !l.trim().is_empty()) {
+                if let Ok(vec) = serde_json::from_str::<EmbeddingVector>(line) {
+                    vectors_map.insert(vec.document_id.clone(), vec.vector);
                 }
             }
         }
@@ -675,12 +665,12 @@ impl BrainIndexManager {
             }
 
             let mut semantic_score = 0.0;
-            if let Some(qv) = &query_vec {
-                if let Some(dv) = vectors_map.get(&doc.id) {
-                    semantic_score = self.cosine_similarity(qv, dv);
-                    if semantic_score > 0.5 {
-                        reasons.push("Semantic match");
-                    }
+            if let Some(qv) = &query_vec
+                && let Some(dv) = vectors_map.get(&doc.id)
+            {
+                semantic_score = self.cosine_similarity(qv, dv);
+                if semantic_score > 0.5 {
+                    reasons.push("Semantic match");
                 }
             }
 
@@ -797,10 +787,10 @@ impl BrainIndexManager {
                     kind: doc.kind.clone(),
                 };
                 let key_str = serde_json::to_string(&key).unwrap_or_default();
-                if unique_docs.contains_key(&key_str) {
-                    duplicates_removed += 1;
+                if let std::collections::hash_map::Entry::Vacant(e) = unique_docs.entry(key_str) {
+                    e.insert(doc);
                 } else {
-                    unique_docs.insert(key_str, doc);
+                    duplicates_removed += 1;
                 }
             }
         }

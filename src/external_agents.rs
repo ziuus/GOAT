@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fmt;
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
+use std::process::Command;
 use std::time::{Duration, Instant};
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -129,6 +129,12 @@ pub struct ExternalAgentRun {
 
 pub struct ExternalAgentRegistry {
     pub adapters: HashMap<ExternalAgentId, ExternalAgentAdapter>,
+}
+
+impl Default for ExternalAgentRegistry {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl ExternalAgentRegistry {
@@ -422,11 +428,11 @@ impl ExternalAgentManager {
             }
 
             // Check if explicitly disabled in config
-            if let Some(agent_config) = config.external_agents.agents.get(&adapter.name) {
-                if !agent_config.enabled {
-                    adapter.status = ExternalAgentStatus::Disabled;
-                    continue;
-                }
+            if let Some(agent_config) = config.external_agents.agents.get(&adapter.name)
+                && !agent_config.enabled
+            {
+                adapter.status = ExternalAgentStatus::Disabled;
+                continue;
             }
 
             // Safe detection using 'which'
@@ -504,8 +510,8 @@ impl ExternalAgentManager {
         }
 
         let binary_path = adapter.detected_path.as_ref().unwrap();
-        let timeout_secs = config.external_agents.default_timeout_secs;
-        let start = Instant::now();
+        let _timeout_secs = config.external_agents.default_timeout_secs;
+        let _start = Instant::now();
 
         let mut cmd = Command::new(binary_path);
         let mut cmd_str = binary_path.to_string_lossy().to_string();
@@ -640,10 +646,9 @@ impl ExternalAgentManager {
             .create(true)
             .append(true)
             .open(&jsonl_path)
+            && let Ok(json_str) = serde_json::to_string(&run_to_save)
         {
-            if let Ok(json_str) = serde_json::to_string(&run_to_save) {
-                let _ = writeln!(json_file, "{}", json_str);
-            }
+            let _ = writeln!(json_file, "{}", json_str);
         }
     }
 
@@ -653,10 +658,10 @@ impl ExternalAgentManager {
         if let Ok(file) = File::open(&self.audit_log_path) {
             let reader = BufReader::new(file);
             for line in reader.lines().filter_map(|l| l.ok()) {
-                if let Ok(run) = serde_json::from_str::<ExternalAgentRun>(&line) {
-                    if run.run_id == id {
-                        return Some(run);
-                    }
+                if let Ok(run) = serde_json::from_str::<ExternalAgentRun>(&line)
+                    && run.run_id == id
+                {
+                    return Some(run);
                 }
             }
         }
@@ -699,7 +704,7 @@ fn copy_safe_workspace(src: &std::path::Path, dst: &std::path::Path) -> Result<(
                 std::fs::create_dir_all(&dst_path)?;
                 copy_dir_all(&entry.path(), &dst_path, ignore)?;
             } else {
-                let _ = std::fs::copy(&entry.path(), &dst_path);
+                let _ = std::fs::copy(entry.path(), &dst_path);
             }
         }
         Ok(())

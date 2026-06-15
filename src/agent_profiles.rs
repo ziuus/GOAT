@@ -2,8 +2,10 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
+#[derive(Default)]
 pub enum AgentModeKind {
     SafeChat,
+    #[default]
     CodingAssistant,
     PlanOnly,
     ActMode,
@@ -18,12 +20,6 @@ pub enum AgentModeKind {
     Researcher,
     VoiceCompanionPreview,
     Custom(String),
-}
-
-impl Default for AgentModeKind {
-    fn default() -> Self {
-        AgentModeKind::CodingAssistant
-    }
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]

@@ -137,7 +137,7 @@ impl AgentCollaborationManager {
         self.storage_dir.join("handoffs.jsonl")
     }
 
-    fn artifacts_file(&self) -> PathBuf {
+    fn _artifacts_file(&self) -> PathBuf {
         self.storage_dir.join("artifacts.jsonl")
     }
 
@@ -182,7 +182,7 @@ impl AgentCollaborationManager {
 
     pub fn get_session(&self, id: &str) -> Result<Option<AgentCollaborationSession>, String> {
         let sessions = Self::read_jsonl::<AgentCollaborationSession>(&self.sessions_file())?;
-        let latest = sessions.into_iter().filter(|s| s.id == id).last();
+        let latest = sessions.into_iter().rfind(|s| s.id == id);
         Ok(latest)
     }
 

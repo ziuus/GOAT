@@ -1,9 +1,8 @@
 use crate::paths::GoatPaths;
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use uuid::Uuid;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -352,7 +351,7 @@ impl OperatorAgent {
     }
 
     // Logs
-    pub fn create_log_review(&self, system_id: &str, log_text: &str) -> Result<LogReview> {
+    pub fn create_log_review(&self, system_id: &str, _log_text: &str) -> Result<LogReview> {
         let mut reviews: Vec<LogReview> = self.read_jsonl("log_reviews.jsonl").unwrap_or_default();
         let review = LogReview {
             id: Uuid::new_v4().to_string(),

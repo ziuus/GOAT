@@ -3,7 +3,7 @@ use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use uuid::Uuid;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -324,10 +324,10 @@ impl ResearcherAgent {
         let content = fs::read_to_string(path)?;
         let mut sources = Vec::new();
         for line in content.lines() {
-            if let Ok((tid, s)) = serde_json::from_str::<(String, ResearchSource)>(line) {
-                if tid == topic_id {
-                    sources.push(s);
-                }
+            if let Ok((tid, s)) = serde_json::from_str::<(String, ResearchSource)>(line)
+                && tid == topic_id
+            {
+                sources.push(s);
             }
         }
         Ok(sources)
@@ -373,10 +373,10 @@ impl ResearcherAgent {
         let content = fs::read_to_string(path)?;
         let mut notes = Vec::new();
         for line in content.lines() {
-            if let Ok((tid, n)) = serde_json::from_str::<(String, ResearchEvidenceNote)>(line) {
-                if tid == topic_id {
-                    notes.push(n);
-                }
+            if let Ok((tid, n)) = serde_json::from_str::<(String, ResearchEvidenceNote)>(line)
+                && tid == topic_id
+            {
+                notes.push(n);
             }
         }
         Ok(notes)
@@ -513,7 +513,7 @@ impl ResearcherAgent {
         };
 
         crate::agent_quality::QualityGate::evaluate_markdown(&brief.executive_summary)
-            .unwrap_or_else(|_| {});
+            .unwrap_or(());
 
         Ok(brief)
     }

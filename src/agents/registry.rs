@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use crate::agents::manifest::{AgentManifest, AgentStatus, AgentTier};
 
@@ -230,21 +230,15 @@ impl AgentRegistry {
     fn load_from_dir(&mut self, dir: &Path) {
         if let Ok(entries) = fs::read_dir(dir) {
             for entry in entries.flatten() {
-                if let Ok(file_type) = entry.file_type() {
-                    if file_type.is_file() {
-                        if let Some(ext) = entry.path().extension() {
-                            if ext == "json" {
-                                if let Ok(contents) = fs::read_to_string(entry.path()) {
-                                    if let Ok(manifest) =
-                                        serde_json::from_str::<AgentManifest>(&contents)
-                                    {
-                                        // Overwrite builtin if found locally
-                                        self.register(manifest);
-                                    }
-                                }
-                            }
-                        }
-                    }
+                if let Ok(file_type) = entry.file_type()
+                    && file_type.is_file()
+                    && let Some(ext) = entry.path().extension()
+                    && ext == "json"
+                    && let Ok(contents) = fs::read_to_string(entry.path())
+                    && let Ok(manifest) = serde_json::from_str::<AgentManifest>(&contents)
+                {
+                    // Overwrite builtin if found locally
+                    self.register(manifest);
                 }
             }
         }

@@ -91,6 +91,12 @@ pub struct MissionControlManager {
     missions: Arc<Mutex<HashMap<String, Mission>>>,
 }
 
+impl Default for MissionControlManager {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl MissionControlManager {
     pub fn new() -> Self {
         let home = dirs::home_dir().unwrap_or_else(|| PathBuf::from("."));
@@ -116,12 +122,11 @@ impl MissionControlManager {
         if let Ok(entries) = fs::read_dir(&self.missions_dir) {
             let mut missions_map = self.missions.lock().unwrap();
             for entry in entries.flatten() {
-                if entry.path().extension().and_then(|s| s.to_str()) == Some("json") {
-                    if let Ok(content) = fs::read_to_string(entry.path()) {
-                        if let Ok(mission) = serde_json::from_str::<Mission>(&content) {
-                            missions_map.insert(mission.mission_id.clone(), mission);
-                        }
-                    }
+                if entry.path().extension().and_then(|s| s.to_str()) == Some("json")
+                    && let Ok(content) = fs::read_to_string(entry.path())
+                    && let Ok(mission) = serde_json::from_str::<Mission>(&content)
+                {
+                    missions_map.insert(mission.mission_id.clone(), mission);
                 }
             }
         }
@@ -222,7 +227,7 @@ impl MissionControlManager {
         let mut recommended_agents = vec![];
         let mut plan_steps = vec![];
         let mut expected_artifacts = vec![];
-        let mut title = "New Mission".to_string();
+        let title;
 
         match mission_type {
             MissionType::BuildFeature => {
@@ -562,16 +567,16 @@ impl MissionControlManager {
 
         let mut memories_found = 0;
 
-        if let Some(ref pid) = req.project_id {
-            if let Ok(mems) = memory_mgr.search_structured_memories(pid) {
-                for mem in mems
-                    .iter()
-                    .filter(|m| m.status == crate::memory::MemoryStatus::Active)
-                    .take(3)
-                {
-                    notes.push(format!("Memory [{:?}]: {}", mem.kind, mem.title));
-                    memories_found += 1;
-                }
+        if let Some(ref pid) = req.project_id
+            && let Ok(mems) = memory_mgr.search_structured_memories(pid)
+        {
+            for mem in mems
+                .iter()
+                .filter(|m| m.status == crate::memory::MemoryStatus::Active)
+                .take(3)
+            {
+                notes.push(format!("Memory [{:?}]: {}", mem.kind, mem.title));
+                memories_found += 1;
             }
         }
 

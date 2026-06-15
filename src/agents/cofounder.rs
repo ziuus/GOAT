@@ -1,10 +1,9 @@
-use crate::error::GoatError;
 use crate::reports::{ReportKind, ReportManager, ReportSection, ReportTemplate};
 use anyhow::{Result, anyhow};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use uuid::Uuid;
 
 pub type CofounderIdeaId = String;
@@ -230,18 +229,13 @@ pub struct PricingHypothesis {
     pub evidence_needed: Vec<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
 pub enum FounderDecision {
+    #[default]
     Undecided,
     Continue,
     Pivot,
     Kill,
-}
-
-impl Default for FounderDecision {
-    fn default() -> Self {
-        Self::Undecided
-    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -629,7 +623,7 @@ impl CofounderManager {
         let signals = self.signals.get(id).cloned().unwrap_or_default();
         let experiments = self.experiments.get(id).cloned().unwrap_or_default();
 
-        let mut sys_prompt = String::from(
+        let sys_prompt = String::from(
             "You are the GOAT Cofounder AI. You evaluate startup ideas ruthlessly using evidence-first principles.\n\
              Do not accept fake data or assumptions as fact. Evaluate strictly on market signals, validation experiments, and clear pain points.\n\
              Return ONLY a JSON object representing the CofounderScorecard. No markdown formatting, just pure JSON.\n\

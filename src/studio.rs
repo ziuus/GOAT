@@ -28,6 +28,12 @@ pub struct StudioManager {
     storage_path: PathBuf,
 }
 
+impl Default for StudioManager {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl StudioManager {
     pub fn new() -> Self {
         let storage_path = dirs::data_dir()
@@ -43,12 +49,12 @@ impl StudioManager {
     }
 
     fn load_drafts(&mut self) {
-        if let Ok(data) = fs::read_to_string(&self.storage_path) {
-            if let Ok(drafts) = serde_json::from_str::<Vec<StudioDraft>>(&data) {
-                let mut map = self.drafts.lock().unwrap();
-                for draft in drafts {
-                    map.insert(draft.id.clone(), draft);
-                }
+        if let Ok(data) = fs::read_to_string(&self.storage_path)
+            && let Ok(drafts) = serde_json::from_str::<Vec<StudioDraft>>(&data)
+        {
+            let mut map = self.drafts.lock().unwrap();
+            for draft in drafts {
+                map.insert(draft.id.clone(), draft);
             }
         }
     }

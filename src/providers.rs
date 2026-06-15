@@ -54,17 +54,9 @@ pub enum ModelProviderCapability {
     FunctionCalling,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
 pub struct ModelCapabilitySet {
     pub caps: HashSet<ModelProviderCapability>,
-}
-
-impl Default for ModelCapabilitySet {
-    fn default() -> Self {
-        Self {
-            caps: HashSet::new(),
-        }
-    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -266,15 +258,15 @@ impl ModelProviderRegistry {
         let mut is_local = true;
 
         if let Some(pref_prov) = &req.preferred_provider {
-            if let Some(p) = self.providers.get(pref_prov) {
-                if !req.local_only || p.local_only {
-                    chosen_provider = p.id.clone();
-                    chosen_model = req
-                        .preferred_model
-                        .clone()
-                        .unwrap_or(p.default_model.clone());
-                    is_local = p.local_only;
-                }
+            if let Some(p) = self.providers.get(pref_prov)
+                && (!req.local_only || p.local_only)
+            {
+                chosen_provider = p.id.clone();
+                chosen_model = req
+                    .preferred_model
+                    .clone()
+                    .unwrap_or(p.default_model.clone());
+                is_local = p.local_only;
             }
         } else {
             // Task-based routing mapping defaults
@@ -286,12 +278,12 @@ impl ModelProviderRegistry {
                 _ => &self.routing_config.default_provider,
             };
 
-            if let Some(p) = self.providers.get(mapped_prov) {
-                if !req.local_only || p.local_only {
-                    chosen_provider = p.id.clone();
-                    chosen_model = p.default_model.clone();
-                    is_local = p.local_only;
-                }
+            if let Some(p) = self.providers.get(mapped_prov)
+                && (!req.local_only || p.local_only)
+            {
+                chosen_provider = p.id.clone();
+                chosen_model = p.default_model.clone();
+                is_local = p.local_only;
             }
         }
 

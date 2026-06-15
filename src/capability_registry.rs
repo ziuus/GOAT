@@ -232,13 +232,13 @@ impl CapabilityRegistry {
             }
 
             // Validate extension sources
-            if let CapabilitySource::Extension(ext_id) = &cap.source {
-                if cap.id.split(':').next().unwrap_or("") != ext_id {
-                    findings.push(format!(
-                        "ERROR: Capability ID '{}' does not match source extension '{}'",
-                        cap.id, ext_id
-                    ));
-                }
+            if let CapabilitySource::Extension(ext_id) = &cap.source
+                && cap.id.split(':').next().unwrap_or("") != ext_id
+            {
+                findings.push(format!(
+                    "ERROR: Capability ID '{}' does not match source extension '{}'",
+                    cap.id, ext_id
+                ));
             }
         }
 

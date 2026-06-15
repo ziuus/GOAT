@@ -92,6 +92,12 @@ pub struct DiffAnalyzer {
     storage_dir: PathBuf,
 }
 
+impl Default for DiffAnalyzer {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl DiffAnalyzer {
     pub fn new() -> Self {
         let home = dirs::home_dir().unwrap_or_else(|| PathBuf::from("."));
@@ -123,12 +129,11 @@ impl DiffAnalyzer {
         let mut analyses = Vec::new();
         if let Ok(entries) = fs::read_dir(&self.storage_dir) {
             for entry in entries.flatten() {
-                if entry.path().extension().map_or(false, |ext| ext == "json") {
-                    if let Ok(content) = fs::read_to_string(entry.path()) {
-                        if let Ok(analysis) = serde_json::from_str::<DiffAnalysis>(&content) {
-                            analyses.push(analysis);
-                        }
-                    }
+                if entry.path().extension().is_some_and(|ext| ext == "json")
+                    && let Ok(content) = fs::read_to_string(entry.path())
+                    && let Ok(analysis) = serde_json::from_str::<DiffAnalysis>(&content)
+                {
+                    analyses.push(analysis);
                 }
             }
         }
@@ -155,7 +160,7 @@ impl DiffAnalyzer {
         let (risk_level, findings, recommendation, commands) =
             self.run_deterministic_rules(&files_changed, DiffAnalysisSource::PatchProposal);
 
-        let mut analysis = DiffAnalysis {
+        let analysis = DiffAnalysis {
             analysis_id,
             source_type: DiffAnalysisSource::PatchProposal,
             patch_id: Some(patch.patch_id.clone()),

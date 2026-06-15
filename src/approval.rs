@@ -271,17 +271,17 @@ impl ApprovalGate {
                 );
 
                 // If validation-fast profile is active and it's a validation command, cache it
-                if matches!(self.profile, crate::config::ApprovalProfile::ValidationFast) {
-                    if request.tool_name == "validate" || request.tool_name == "code_execution" {
-                        // Assuming risk level is low for typical validations
-                        if request.risk_level == RiskLevel::Low
-                            || request.risk_level == RiskLevel::Medium
-                        {
-                            let cache_key =
-                                format!("{}::{}", request.tool_name, request.action_summary);
-                            self.approved_validations.insert(cache_key);
-                            info!("cached approved validation for fast reuse");
-                        }
+                if matches!(self.profile, crate::config::ApprovalProfile::ValidationFast)
+                    && (request.tool_name == "validate" || request.tool_name == "code_execution")
+                {
+                    // Assuming risk level is low for typical validations
+                    if request.risk_level == RiskLevel::Low
+                        || request.risk_level == RiskLevel::Medium
+                    {
+                        let cache_key =
+                            format!("{}::{}", request.tool_name, request.action_summary);
+                        self.approved_validations.insert(cache_key);
+                        info!("cached approved validation for fast reuse");
                     }
                 }
 

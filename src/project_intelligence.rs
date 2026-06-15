@@ -1,4 +1,4 @@
-use anyhow::{Context, Result};
+use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -33,6 +33,12 @@ pub struct ProjectIntelligenceManager {
     storage_dir: PathBuf,
 }
 
+impl Default for ProjectIntelligenceManager {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl ProjectIntelligenceManager {
     pub fn new() -> Self {
         let storage_dir = dirs::data_dir()
@@ -47,12 +53,11 @@ impl ProjectIntelligenceManager {
         let mut projects = Vec::new();
         if let Ok(entries) = fs::read_dir(&self.storage_dir) {
             for entry in entries.flatten() {
-                if entry.path().extension().map_or(false, |ext| ext == "json") {
-                    if let Ok(content) = fs::read_to_string(entry.path()) {
-                        if let Ok(proj) = serde_json::from_str::<ProjectIntelligence>(&content) {
-                            projects.push(proj);
-                        }
-                    }
+                if entry.path().extension().is_some_and(|ext| ext == "json")
+                    && let Ok(content) = fs::read_to_string(entry.path())
+                    && let Ok(proj) = serde_json::from_str::<ProjectIntelligence>(&content)
+                {
+                    projects.push(proj);
                 }
             }
         }
@@ -62,12 +67,11 @@ impl ProjectIntelligenceManager {
 
     pub fn get_project(&self, id: &str) -> Option<ProjectIntelligence> {
         let path = self.storage_dir.join(format!("{}.json", id));
-        if path.exists() {
-            if let Ok(content) = fs::read_to_string(&path) {
-                if let Ok(proj) = serde_json::from_str::<ProjectIntelligence>(&content) {
-                    return Some(proj);
-                }
-            }
+        if path.exists()
+            && let Ok(content) = fs::read_to_string(&path)
+            && let Ok(proj) = serde_json::from_str::<ProjectIntelligence>(&content)
+        {
+            return Some(proj);
         }
         None
     }
@@ -193,10 +197,8 @@ impl DeepProjectScanner {
                         pi.ignored_paths.push(fname.clone());
                         continue;
                     }
-                    if fname == ".github" {
-                        if path.join("workflows").exists() {
-                            has_github_actions = true;
-                        }
+                    if fname == ".github" && path.join("workflows").exists() {
+                        has_github_actions = true;
                     }
                     if fname == "src-tauri" {
                         has_tauri = true;
@@ -232,31 +234,28 @@ impl DeepProjectScanner {
                             pi.important_files.push(fname.clone());
 
                             // Parse scripts deterministically
-                            if let Ok(content) = fs::read_to_string(&path) {
-                                if let Ok(json) =
+                            if let Ok(content) = fs::read_to_string(&path)
+                                && let Ok(json) =
                                     serde_json::from_str::<serde_json::Value>(&content)
-                                {
-                                    if let Some(scripts) =
-                                        json.get("scripts").and_then(|s| s.as_object())
-                                    {
-                                        for k in scripts.keys() {
-                                            pi.available_commands.push(format!("npm run {}", k));
-                                            if k.contains("test") {
-                                                pi.test_commands.push(format!("npm run {}", k));
-                                            }
-                                            if k.contains("build") {
-                                                pi.build_commands.push(format!("npm run {}", k));
-                                            }
-                                            if k.contains("dev") || k.contains("start") {
-                                                pi.dev_commands.push(format!("npm run {}", k));
-                                            }
-                                            if k.contains("lint") {
-                                                pi.lint_commands.push(format!("npm run {}", k));
-                                            }
-                                            if k.contains("deploy") {
-                                                pi.deploy_commands.push(format!("npm run {}", k));
-                                            }
-                                        }
+                                && let Some(scripts) =
+                                    json.get("scripts").and_then(|s| s.as_object())
+                            {
+                                for k in scripts.keys() {
+                                    pi.available_commands.push(format!("npm run {}", k));
+                                    if k.contains("test") {
+                                        pi.test_commands.push(format!("npm run {}", k));
+                                    }
+                                    if k.contains("build") {
+                                        pi.build_commands.push(format!("npm run {}", k));
+                                    }
+                                    if k.contains("dev") || k.contains("start") {
+                                        pi.dev_commands.push(format!("npm run {}", k));
+                                    }
+                                    if k.contains("lint") {
+                                        pi.lint_commands.push(format!("npm run {}", k));
+                                    }
+                                    if k.contains("deploy") {
+                                        pi.deploy_commands.push(format!("npm run {}", k));
                                     }
                                 }
                             }

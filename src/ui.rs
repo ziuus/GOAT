@@ -1320,7 +1320,7 @@ fn render_logs_view(f: &mut Frame, app: &App, area: Rect) {
 
 // ── Command palette modal ─────────────────────────────────────────────────────
 
-fn render_palette_modal(f: &mut Frame, app: &App, area: Rect) {
+fn render_palette_modal(f: &mut Frame, _app: &App, area: Rect) {
     let modal_area = center_area(area, 76, 36);
     f.render_widget(Clear, modal_area);
 

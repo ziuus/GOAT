@@ -1,5 +1,5 @@
 use crate::skills::Skill;
-use anyhow::{Context, Result};
+use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -179,12 +179,11 @@ impl SkillRunner {
         let mut execs = Vec::new();
         if let Ok(entries) = fs::read_dir(&self.storage_dir) {
             for entry in entries.flatten() {
-                if entry.path().extension().and_then(|s| s.to_str()) == Some("json") {
-                    if let Ok(content) = fs::read_to_string(entry.path()) {
-                        if let Ok(exec) = serde_json::from_str::<SkillExecution>(&content) {
-                            execs.push(exec);
-                        }
-                    }
+                if entry.path().extension().and_then(|s| s.to_str()) == Some("json")
+                    && let Ok(content) = fs::read_to_string(entry.path())
+                    && let Ok(exec) = serde_json::from_str::<SkillExecution>(&content)
+                {
+                    execs.push(exec);
                 }
             }
         }

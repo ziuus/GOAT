@@ -1,5 +1,4 @@
 #![allow(dead_code)]
-use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
@@ -45,12 +44,12 @@ impl SchedulerManager {
     }
 
     pub fn load_jobs(&mut self) {
-        if let Ok(content) = fs::read_to_string(self.jobs_file()) {
-            if let Ok(jobs) = serde_json::from_str::<Vec<ScheduledJob>>(&content) {
-                self.jobs.clear();
-                for job in jobs {
-                    self.jobs.insert(job.id.clone(), job);
-                }
+        if let Ok(content) = fs::read_to_string(self.jobs_file())
+            && let Ok(jobs) = serde_json::from_str::<Vec<ScheduledJob>>(&content)
+        {
+            self.jobs.clear();
+            for job in jobs {
+                self.jobs.insert(job.id.clone(), job);
             }
         }
     }
@@ -111,21 +110,20 @@ impl SchedulerManager {
                 continue;
             }
 
-            if let Some(ref next) = job.next_run {
-                if let Ok(next_time) = chrono::DateTime::parse_from_rfc3339(next) {
-                    if now >= next_time.with_timezone(&chrono::Utc) {
-                        to_run.push(job.clone());
+            if let Some(ref next) = job.next_run
+                && let Ok(next_time) = chrono::DateTime::parse_from_rfc3339(next)
+                && now >= next_time.with_timezone(&chrono::Utc)
+            {
+                to_run.push(job.clone());
 
-                        // Update next_run if interval
-                        if let Some(interval) = job.interval_minutes {
-                            job.last_run = Some(now.to_rfc3339());
-                            let next = now + chrono::Duration::minutes(interval as i64);
-                            job.next_run = Some(next.to_rfc3339());
-                        } else {
-                            // One-off job, disable it
-                            job.enabled = false;
-                        }
-                    }
+                // Update next_run if interval
+                if let Some(interval) = job.interval_minutes {
+                    job.last_run = Some(now.to_rfc3339());
+                    let next = now + chrono::Duration::minutes(interval as i64);
+                    job.next_run = Some(next.to_rfc3339());
+                } else {
+                    // One-off job, disable it
+                    job.enabled = false;
                 }
             }
         }

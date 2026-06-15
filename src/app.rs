@@ -535,22 +535,23 @@ impl App {
                 self.status = AppStatus::ToolRunning(deferred.name.clone());
 
                 // Auto-checkpoint before dangerous tools (write_file or bash if it might modify)
-                if self.config.checkpoint.enabled && self.config.checkpoint.auto_before_patch {
-                    if deferred.name == "write_file" || deferred.name == "bash" {
-                        let root = std::env::current_dir().unwrap_or_default();
-                        match self
-                            .checkpoint_manager
-                            .create_checkpoint(&root, "auto_before_exec")
-                        {
-                            Ok(cp) => self.push_log(format!(
-                                "[CHECKPOINT] Auto-created {} before execution.",
-                                cp.id
-                            )),
-                            Err(e) => self.push_log(format!(
-                                "[CHECKPOINT] Auto-checkpoint failed: {} (Continuing execution...)",
-                                e
-                            )),
-                        }
+                if self.config.checkpoint.enabled
+                    && self.config.checkpoint.auto_before_patch
+                    && (deferred.name == "write_file" || deferred.name == "bash")
+                {
+                    let root = std::env::current_dir().unwrap_or_default();
+                    match self
+                        .checkpoint_manager
+                        .create_checkpoint(&root, "auto_before_exec")
+                    {
+                        Ok(cp) => self.push_log(format!(
+                            "[CHECKPOINT] Auto-created {} before execution.",
+                            cp.id
+                        )),
+                        Err(e) => self.push_log(format!(
+                            "[CHECKPOINT] Auto-checkpoint failed: {} (Continuing execution...)",
+                            e
+                        )),
                     }
                 }
                 let hook_logs = self
@@ -750,10 +751,10 @@ impl App {
                     deferred.name, reason
                 ));
 
-                if let Some(id) = &deferred.patch_id {
-                    if let Some(p) = self.workflow.get_patch_mut(id) {
-                        p.status = crate::task::PatchStatus::Discarded;
-                    }
+                if let Some(id) = &deferred.patch_id
+                    && let Some(p) = self.workflow.get_patch_mut(id)
+                {
+                    p.status = crate::task::PatchStatus::Discarded;
                 }
 
                 self.history.push(Message {
@@ -813,7 +814,7 @@ impl App {
             }
             "/mission" | "@mission" | "@plan" | "@start" | "@resume" | "@next" => {
                 let mc = crate::mission_control::MissionControlManager::new();
-                if _args.len() > 0 {
+                if !_args.is_empty() {
                     let req = crate::mission_control::MissionPlanReq {
                         goal: _args.to_string(),
                         project_id: None,
@@ -843,9 +844,10 @@ impl App {
                         self.push_log("[MISSION] No active missions found. Use `/mission <goal>` to plan one.");
                     }
                 }
-                self.push_log(format!(
+                self.push_log(
                     "[SYSTEM] View full details at http://127.0.0.1:3000/mission-control"
-                ));
+                        .to_string(),
+                );
                 true
             }
             "/projects" | "@projects" => {
@@ -1055,9 +1057,10 @@ impl App {
                 let missions = manager.get_missions();
                 if let Some(m) = missions.first() {
                     let mission_id = m.mission_id.clone();
-                    self.push_log(format!(
+                    self.push_log(
                         "[SKILLS] Run the following CLI command to save this mission as a skill:"
-                    ));
+                            .to_string(),
+                    );
                     let name = if _args.is_empty() {
                         "new-skill"
                     } else {
@@ -1433,24 +1436,24 @@ impl App {
                         if git.is_dirty { "dirty" } else { "clean" }
                     ));
                 }
-                if let Ok(cps) = self.checkpoint_manager.list_checkpoints() {
-                    if let Some(cp) = cps.first() {
-                        self.push_log(format!("[STATUS] Checkpt  : {} ({})", cp.id, cp.label));
-                    }
+                if let Ok(cps) = self.checkpoint_manager.list_checkpoints()
+                    && let Some(cp) = cps.first()
+                {
+                    self.push_log(format!("[STATUS] Checkpt  : {} ({})", cp.id, cp.label));
                 }
                 let pid_path = self.paths.data_dir.join("daemon.pid");
                 if pid_path.exists() {
-                    self.push_log(format!(
-                        "[STATUS] Daemon   : RUNNING (Scheduler active in daemon)"
-                    ));
+                    self.push_log(
+                        "[STATUS] Daemon   : RUNNING (Scheduler active in daemon)".to_string(),
+                    );
                     self.push_log(format!(
                         "[STATUS] API      : http://{}:{}",
                         self.config.daemon.host, self.config.daemon.port
                     ));
-                    self.push_log(format!("[WARN] Running local scheduler inside TUI while Daemon is active may duplicate jobs!"));
+                    self.push_log("[WARN] Running local scheduler inside TUI while Daemon is active may duplicate jobs!".to_string());
                 } else {
-                    self.push_log(format!("[STATUS] Daemon   : STOPPED"));
-                    self.push_log(format!("[STATUS] Scheduler: IN-PROCESS (TUI)"));
+                    self.push_log("[STATUS] Daemon   : STOPPED".to_string());
+                    self.push_log("[STATUS] Scheduler: IN-PROCESS (TUI)".to_string());
                 }
 
                 // Project & Memory context
@@ -1508,7 +1511,7 @@ impl App {
 
             "/mcp" => {
                 let parts: Vec<&str> = _args.splitn(2, ' ').collect();
-                let subcommand = parts.get(0).copied().unwrap_or("status");
+                let subcommand = parts.first().copied().unwrap_or("status");
                 match subcommand {
                     "status" | "" => {
                         self.push_log("[MCP] Status".to_string());
@@ -1625,7 +1628,7 @@ impl App {
                     }
                     "restart" => {
                         let name = parts.get(1).copied().unwrap_or("");
-                        if let Some(srv_config) = self.config.mcp_servers.get(name).cloned() {
+                        if let Some(_srv_config) = self.config.mcp_servers.get(name).cloned() {
                             use crate::approval::{ApprovalRequest, RiskLevel};
                             let req = ApprovalRequest {
                                 tool_name: "mcp_restart".to_string(),
@@ -1879,7 +1882,7 @@ impl App {
                 true
             }
 
-            "/learn" => {
+            "// _learn_dup" => {
                 info!("learn about me indexing requested via slash command");
                 self.learn_about_me();
                 true
@@ -1916,9 +1919,7 @@ impl App {
                         for agent in list {
                             self.push_log(format!(
                                 "[SUBAGENTS]   {:<15} [{}] - {}",
-                                agent.name,
-                                agent.kind.to_string(),
-                                agent.purpose
+                                agent.name, agent.kind, agent.purpose
                             ));
                         }
                     }
@@ -2313,7 +2314,7 @@ impl App {
                 let action = parts.get(1).copied().unwrap_or("status");
                 match action {
                     "status" | "doctor" => {
-                        self.push_log(format!("[BROWSER] Checking status..."));
+                        self.push_log("[BROWSER] Checking status...".to_string());
                         if let Ok(res) = rt.block_on(self.browser_manager.check_doctor()) {
                             self.push_log(format!("[BROWSER] {}", res));
                         } else {
@@ -2345,10 +2346,10 @@ impl App {
                         let url = parts.get(2).copied().unwrap_or("http://localhost:3000");
                         self.push_log(format!("[BROWSER] Reading text from {}", url));
                         if let Ok(res) = rt.block_on(self.browser_manager.read_text(url)) {
-                            if let Some(obs) = res.observation {
-                                if let Some(txt) = obs.text_content {
-                                    self.push_log(format!("[BROWSER] Text:\n{}", txt));
-                                }
+                            if let Some(obs) = res.observation
+                                && let Some(txt) = obs.text_content
+                            {
+                                self.push_log(format!("[BROWSER] Text:\n{}", txt));
                             }
                         } else {
                             self.push_log("[BROWSER] Failed to read text".to_string());
@@ -2573,7 +2574,7 @@ impl App {
                         self.push_log(format!("[BUILDER] Generating test commands for: {}", goal));
                         match agent.test_plan(&goal) {
                             Ok(plan) => {
-                                self.push_log(format!("[BUILDER] Recommended validation:"));
+                                self.push_log("[BUILDER] Recommended validation:".to_string());
                                 for cmd in plan.commands {
                                     self.push_log(format!("  Command: {}", cmd.command));
                                 }
@@ -2622,7 +2623,7 @@ impl App {
                 let action = parts.get(1).copied().unwrap_or("status");
                 match action {
                     "status" | "doctor" => {
-                        self.push_log(format!("[TRANSPORTS] Checking status..."));
+                        self.push_log("[TRANSPORTS] Checking status...".to_string());
                         if let Ok(res) = rt.block_on(self.transport_manager.check_doctor()) {
                             for line in res.lines() {
                                 self.push_log(format!("[TRANSPORTS] {}", line));
@@ -2693,7 +2694,7 @@ impl App {
 
                 match action {
                     "status" | "doctor" => {
-                        self.push_log(format!("[VOICE] Checking status..."));
+                        self.push_log("[VOICE] Checking status...".to_string());
                         if let Ok(res) = rt.block_on(self.voice_manager.check_doctor()) {
                             for line in res.lines() {
                                 self.push_log(format!("[VOICE] {}", line));
@@ -2829,22 +2830,20 @@ impl App {
                 let run_id = parts.get(1).copied().unwrap_or("").trim();
                 let jsonl_path = self.paths.data_dir.join("external-agent-runs.jsonl");
                 let mut found = false;
-                if jsonl_path.exists() {
-                    if let Ok(content) = std::fs::read_to_string(&jsonl_path) {
-                        for line in content.lines() {
-                            if let Ok(run) = serde_json::from_str::<
-                                crate::external_agents::ExternalAgentRun,
-                            >(line)
-                            {
-                                if run.run_id == run_id {
-                                    self.push_log(format!("[AGENTS] Run ID: {}", run.run_id));
-                                    self.push_log(format!("[AGENTS] Agent: {}", run.agent_name));
-                                    self.push_log(format!("[AGENTS] Task: {}", run.task_summary));
-                                    self.push_log(format!("[AGENTS] Status: {}", run.status));
-                                    found = true;
-                                    break;
-                                }
-                            }
+                if jsonl_path.exists()
+                    && let Ok(content) = std::fs::read_to_string(&jsonl_path)
+                {
+                    for line in content.lines() {
+                        if let Ok(run) =
+                            serde_json::from_str::<crate::external_agents::ExternalAgentRun>(line)
+                            && run.run_id == run_id
+                        {
+                            self.push_log(format!("[AGENTS] Run ID: {}", run.run_id));
+                            self.push_log(format!("[AGENTS] Agent: {}", run.agent_name));
+                            self.push_log(format!("[AGENTS] Task: {}", run.task_summary));
+                            self.push_log(format!("[AGENTS] Status: {}", run.status));
+                            found = true;
+                            break;
                         }
                     }
                 }
@@ -3025,7 +3024,7 @@ impl App {
                 true
             }
 
-            "/save-skill" => {
+            "// _save_skill_dup" => {
                 let arg = parts.get(1..).unwrap_or(&[]).join(" ");
                 if arg.is_empty() {
                     self.push_log("[SKILLS] Usage: /save-skill <name>");
@@ -3197,7 +3196,7 @@ impl App {
                     }
                     "pause" => {
                         if let Some(id) = arg {
-                            let _ = self.agent_runtime.pause_job(&id);
+                            let _ = self.agent_runtime.pause_job(id);
                             self.push_log(format!("[RUNTIME] Job {} paused.", id));
                         } else {
                             self.push_log("[RUNTIME] Usage: /jobs pause <id>".to_string());
@@ -3205,7 +3204,7 @@ impl App {
                     }
                     "resume" => {
                         if let Some(id) = arg {
-                            let _ = self.agent_runtime.resume_job(&id);
+                            let _ = self.agent_runtime.resume_job(id);
                             self.push_log(format!("[RUNTIME] Job {} resumed.", id));
                         } else {
                             self.push_log("[RUNTIME] Usage: /jobs resume <id>".to_string());
@@ -3213,7 +3212,7 @@ impl App {
                     }
                     "cancel" => {
                         if let Some(id) = arg {
-                            let _ = self.agent_runtime.cancel_job(&id);
+                            let _ = self.agent_runtime.cancel_job(id);
                             self.push_log(format!("[RUNTIME] Job {} cancelled.", id));
                         } else {
                             self.push_log("[RUNTIME] Usage: /jobs cancel <id>".to_string());
@@ -3221,7 +3220,7 @@ impl App {
                     }
                     "retry" => {
                         if let Some(id) = arg {
-                            let _ = self.agent_runtime.retry_job(&id);
+                            let _ = self.agent_runtime.retry_job(id);
                             self.push_log(format!("[RUNTIME] Job {} retried.", id));
                         } else {
                             self.push_log("[RUNTIME] Usage: /jobs retry <id>".to_string());
@@ -3424,7 +3423,7 @@ impl App {
                 let project_id = parts.get(1).copied();
                 if let Some(pid) = project_id {
                     if let Some(project) = pi_mgr.get_project(pid) {
-                        let mut cmds = val_mgr.generate_commands(&project);
+                        let cmds = val_mgr.generate_commands(&project);
                         if cmds.is_empty() {
                             self.push_log(format!(
                                 "[VALIDATE] No validation commands detected for project: {}",
@@ -3437,7 +3436,7 @@ impl App {
                             ));
 
                             // For TUI, we can run them and show status, auto-approving for now, or just spawning
-                            for mut val in cmds {
+                            for val in cmds {
                                 self.push_log(format!("Validating: {}", val.command));
                                 let approval_queue = self.approval_queue.clone();
                                 // We auto approve here for simple CLI/TUI flow
@@ -3448,7 +3447,7 @@ impl App {
                                 let q = approval_queue.clone();
                                 let v_mgr = val_mgr.clone();
                                 tokio::spawn(async move {
-                                    if let Err(e) = v_mgr.run_validation(val, &q).await {
+                                    if let Err(_e) = v_mgr.run_validation(val, &q).await {
                                         // Ignore errors here
                                     }
                                 });
@@ -3938,7 +3937,7 @@ impl App {
                                 self.push_log("  No extensions installed.");
                             } else {
                                 for r in records {
-                                    self.push_log(&format!(
+                                    self.push_log(format!(
                                         "  - {} [{:?}] ({:?})",
                                         r.manifest.extension.id,
                                         r.status,
@@ -3952,17 +3951,16 @@ impl App {
                         self.push_log("[EXTENSIONS] Running doctor...");
                         if let Ok(manager) =
                             crate::extensions::ExtensionManager::new(&self.paths.data_dir)
+                            && let Ok(findings) = manager.doctor()
                         {
-                            if let Ok(findings) = manager.doctor() {
-                                for f in findings {
-                                    self.push_log(&format!("  {}", f));
-                                }
+                            for f in findings {
+                                self.push_log(format!("  {}", f));
                             }
                         }
                     }
                     "/extension-enable" | "/extension-disable" => {
                         if parts.len() < 2 {
-                            self.push_log(&format!("[EXTENSIONS] Usage: {} <id>", base));
+                            self.push_log(format!("[EXTENSIONS] Usage: {} <id>", base));
                         } else {
                             let id = parts[1];
                             if let Ok(mut manager) =
@@ -3974,11 +3972,11 @@ impl App {
                                     manager.disable(id)
                                 };
                                 match res {
-                                    Ok(_) => self.push_log(&format!(
+                                    Ok(_) => self.push_log(format!(
                                         "[EXTENSIONS] Successfully modified {}",
                                         id
                                     )),
-                                    Err(e) => self.push_log(&format!("[EXTENSIONS] Error: {}", e)),
+                                    Err(e) => self.push_log(format!("[EXTENSIONS] Error: {}", e)),
                                 }
                             }
                         }
@@ -3992,22 +3990,22 @@ impl App {
                                 crate::extensions::ExtensionManager::new(&self.paths.data_dir)
                             {
                                 if let Some(r) = manager.get(id) {
-                                    self.push_log(&format!("[EXTENSION] {}", id));
-                                    self.push_log(&format!(
+                                    self.push_log(format!("[EXTENSION] {}", id));
+                                    self.push_log(format!(
                                         "  Name  : {}",
                                         r.manifest.extension.name
                                     ));
-                                    self.push_log(&format!(
+                                    self.push_log(format!(
                                         "  Type  : {:?}",
                                         r.manifest.extension.ext_type
                                     ));
-                                    self.push_log(&format!("  Status: {:?}", r.status));
-                                    self.push_log(&format!(
+                                    self.push_log(format!("  Status: {:?}", r.status));
+                                    self.push_log(format!(
                                         "  Risk  : {:?}",
                                         r.manifest.extension.risk_level
                                     ));
                                 } else {
-                                    self.push_log(&format!("[EXTENSIONS] Not found: {}", id));
+                                    self.push_log(format!("[EXTENSIONS] Not found: {}", id));
                                 }
                             }
                         }
@@ -4042,7 +4040,7 @@ impl App {
                 }
 
                 if let Some(repo_map) = &self.repo_map {
-                    if arg == "summary" || arg == "context" || arg == "" || arg == "map" {
+                    if arg == "summary" || arg == "context" || arg.is_empty() || arg == "map" {
                         let compact = repo_map.to_compact_string(4000, true);
                         for line in compact.lines() {
                             self.push_log(format!("[REPO] {}", line));
@@ -4129,7 +4127,7 @@ impl App {
             }
 
             "/checkpoint" => {
-                let args = cmd.trim().split_whitespace().collect::<Vec<_>>();
+                let args = cmd.split_whitespace().collect::<Vec<_>>();
                 let action = args.get(1).copied().unwrap_or("list");
                 let root = std::env::current_dir().unwrap_or_default();
                 match action {
@@ -4204,7 +4202,7 @@ impl App {
             }
 
             "/rollback" => {
-                let args = cmd.trim().split_whitespace().collect::<Vec<_>>();
+                let args = cmd.split_whitespace().collect::<Vec<_>>();
                 let root = std::env::current_dir().unwrap_or_default();
                 let (action, id) = if args.len() >= 3 {
                     (args[1], Some(args[2]))
@@ -4289,7 +4287,7 @@ impl App {
             }
 
             "/branch" => {
-                let args = cmd.trim().split_whitespace().collect::<Vec<_>>();
+                let args = cmd.split_whitespace().collect::<Vec<_>>();
                 let action = args.get(1).copied().unwrap_or("current");
                 let root = std::env::current_dir().unwrap_or_default();
                 match action {
@@ -4337,7 +4335,7 @@ impl App {
             }
 
             "/commit" => {
-                let args = cmd.trim().split_whitespace().collect::<Vec<_>>();
+                let args = cmd.split_whitespace().collect::<Vec<_>>();
                 let action = args.get(1).copied().unwrap_or("message");
                 let root = std::env::current_dir().unwrap_or_default();
                 match action {
@@ -4483,17 +4481,16 @@ impl App {
                     ));
                     self.push_log(format!("[GIT] Changed files: {}", git.changed_files_count));
 
-                    if git.changed_files_count > 0 {
-                        if let Ok(out) = std::process::Command::new("git")
+                    if git.changed_files_count > 0
+                        && let Ok(out) = std::process::Command::new("git")
                             .args(["status", "-s"])
                             .current_dir(&root)
                             .output()
-                        {
-                            let status_text = String::from_utf8_lossy(&out.stdout);
-                            for line in status_text.lines() {
-                                if !line.trim().is_empty() {
-                                    self.push_log(format!("  {}", line));
-                                }
+                    {
+                        let status_text = String::from_utf8_lossy(&out.stdout);
+                        for line in status_text.lines() {
+                            if !line.trim().is_empty() {
+                                self.push_log(format!("  {}", line));
                             }
                         }
                     }
@@ -4659,7 +4656,7 @@ impl App {
                 true
             }
 
-            "/patch" => {
+            "// _patch_dup" => {
                 let logs = crate::task::handle_patch_command(&mut self.workflow, &parts);
                 for l in logs {
                     self.push_log(l);
@@ -4676,7 +4673,7 @@ impl App {
             }
 
             "/context" => {
-                let args = cmd.trim().split_whitespace().collect::<Vec<_>>();
+                let args = cmd.split_whitespace().collect::<Vec<_>>();
                 let action = args.get(1).copied().unwrap_or("show");
                 match action {
                     "add" => {
@@ -4752,7 +4749,7 @@ impl App {
             }
 
             "/files" => {
-                let args = cmd.trim().split_whitespace().collect::<Vec<_>>();
+                let args = cmd.split_whitespace().collect::<Vec<_>>();
                 if args.get(1).copied() == Some("relevant") {
                     if let Some(query) = args.get(2) {
                         self.push_log(format!(
@@ -4952,7 +4949,7 @@ impl App {
             // ── Phase 5.16: Agents ──────────────────────────────────────────────
             "/cofounder" => {
                 let parts: Vec<&str> = _args.splitn(2, ' ').collect();
-                let subcmd = parts.get(0).copied().unwrap_or("list");
+                let subcmd = parts.first().copied().unwrap_or("list");
                 let target = parts.get(1).copied().unwrap_or("").trim();
                 let mut manager = crate::agents::cofounder::CofounderManager::new()
                     .expect("Failed to initialize CofounderManager");
@@ -4982,9 +4979,10 @@ impl App {
                         }
                     }
                     "validate" => {
-                        self.push_log(format!(
+                        self.push_log(
                             "[COFOUNDER] Deep evaluation requires async context (use API)."
-                        ));
+                                .to_string(),
+                        );
                     }
                     "score" => match manager.generate_scorecard(target) {
                         Ok(score) => self.push_log(format!(
@@ -5038,7 +5036,7 @@ impl App {
 
             "/promptforge" => {
                 let parts: Vec<&str> = _args.splitn(2, ' ').collect();
-                let subcmd = parts.get(0).copied().unwrap_or("status");
+                let subcmd = parts.first().copied().unwrap_or("status");
                 let target = parts.get(1).copied().unwrap_or("").trim();
                 let pf_client = crate::promptforge::PromptForgeClient::new(self.config.clone());
 
@@ -5148,12 +5146,13 @@ impl App {
 
             "/designer" => {
                 let parts: Vec<&str> = _args.splitn(2, ' ').collect();
-                let subcmd = parts.get(0).copied().unwrap_or("status");
+                let subcmd = parts.first().copied().unwrap_or("status");
                 match subcmd {
                     "status" => {
-                        self.push_log(format!(
+                        self.push_log(
                             "[DESIGNER] Deep designer workflow active. Handoffs available."
-                        ));
+                                .to_string(),
+                        );
                     }
                     _ => {
                         self.push_log(format!(
@@ -5171,7 +5170,7 @@ impl App {
                 let subcmd = if cmd.starts_with("@") {
                     cmd.trim_start_matches('@')
                 } else {
-                    parts.get(0).copied().unwrap_or("list")
+                    parts.first().copied().unwrap_or("list")
                 };
                 let target = parts.get(1).copied().unwrap_or("").trim();
                 let agent = match crate::agents::researcher::ResearcherAgent::new() {
@@ -5253,11 +5252,11 @@ impl App {
                         Err(e) => self.push_log(format!("[RESEARCHER] Error: {}", e)),
                     },
                     "market" => match agent.generate_market(target) {
-                        Ok(_) => self.push_log(format!("[RESEARCHER] Generated market brief.")),
+                        Ok(_) => self.push_log("[RESEARCHER] Generated market brief.".to_string()),
                         Err(e) => self.push_log(format!("[RESEARCHER] Error: {}", e)),
                     },
                     "brief" => match agent.generate_brief(target) {
-                        Ok(_) => self.push_log(format!("[RESEARCHER] Brief generated.")),
+                        Ok(_) => self.push_log("[RESEARCHER] Brief generated.".to_string()),
                         Err(e) => self.push_log(format!("[RESEARCHER] Error: {}", e)),
                     },
                     "report" => match agent.generate_report(target) {
@@ -5270,7 +5269,7 @@ impl App {
             }
             "/collab" | "@collab" | "@team" | "@handoff" | "@workflow" | "@agentflow" => {
                 let parts: Vec<&str> = _args.splitn(2, ' ').collect();
-                let subcmd = parts.get(0).copied().unwrap_or("list");
+                let subcmd = parts.first().copied().unwrap_or("list");
                 let target = parts.get(1).copied().unwrap_or("").trim();
                 let manager = match crate::agent_collaboration::AgentCollaborationManager::new() {
                     Ok(m) => m,
@@ -5322,7 +5321,7 @@ impl App {
                                 ));
                             }
                         }
-                        Ok(None) => self.push_log(format!("[COLLAB] Session not found.")),
+                        Ok(None) => self.push_log("[COLLAB] Session not found.".to_string()),
                         Err(e) => self.push_log(format!("[COLLAB] Error: {}", e)),
                     },
                     "start" => match manager.start_session(target) {
@@ -5374,7 +5373,7 @@ impl App {
                 let subcmd = if cmd.starts_with("@") {
                     cmd.trim_start_matches('@')
                 } else {
-                    parts.get(0).copied().unwrap_or("list")
+                    parts.first().copied().unwrap_or("list")
                 };
                 let target = parts.get(1).copied().unwrap_or("").trim();
                 let agent = match crate::agents::operator::OperatorAgent::new() {
@@ -5456,7 +5455,7 @@ impl App {
                             target
                         }) {
                             Ok(_) => {
-                                self.push_log(format!("[OPERATOR] Monitoring plan generated."))
+                                self.push_log("[OPERATOR] Monitoring plan generated.".to_string())
                             }
                             Err(e) => self.push_log(format!("[OPERATOR] Error: {}", e)),
                         }
@@ -5477,13 +5476,13 @@ impl App {
                 true
             }
 
-            "/learner" | "@learner" | "@learn" | "@study" | "@dsa" | "@ml" | "@rust" | "@web3"
-            | "@today" | "@revise" => {
+            "/learner" | "@learner" | "@study" | "@dsa" | "@ml" | "@rust" | "@web3" | "@today"
+            | "@revise" => {
                 let parts: Vec<&str> = _args.splitn(2, ' ').collect();
                 let subcmd = if cmd.starts_with("@") {
                     cmd.trim_start_matches('@')
                 } else {
-                    parts.get(0).copied().unwrap_or("list")
+                    parts.first().copied().unwrap_or("list")
                 };
                 let target = parts.get(1).copied().unwrap_or("").trim();
                 let agent = match crate::agents::learner::LearnerAgent::new() {
@@ -5576,7 +5575,9 @@ impl App {
                         } else {
                             target
                         }) {
-                            Ok(pt) => self.push_log(format!("[LEARNER] Practice task generated.")),
+                            Ok(_pt) => {
+                                self.push_log("[LEARNER] Practice task generated.".to_string())
+                            }
                             Err(e) => self.push_log(format!("[LEARNER] Error: {}", e)),
                         }
                     }
@@ -5643,7 +5644,7 @@ impl App {
                         if let Ok(Some(g)) = agent.get_goal(target) {
                             self.push_log(format!("[LEARNER] Goal: {} ({:?})", g.title, g.status));
                         } else {
-                            self.push_log(format!("[LEARNER] Goal not found."));
+                            self.push_log("[LEARNER] Goal not found.".to_string());
                         }
                     }
                     _ => self.push_log(format!("[LEARNER] Unknown subcmd: {}", subcmd)),
@@ -5653,12 +5654,13 @@ impl App {
 
             "/socializer" => {
                 let parts: Vec<&str> = _args.splitn(2, ' ').collect();
-                let subcmd = parts.get(0).copied().unwrap_or("status");
+                let subcmd = parts.first().copied().unwrap_or("status");
                 match subcmd {
                     "status" => {
-                        self.push_log(format!(
+                        self.push_log(
                             "[SOCIALIZER] New socializer agent active. Deep workflows incoming."
-                        ));
+                                .to_string(),
+                        );
                     }
                     _ => {
                         self.push_log(format!(
@@ -5670,9 +5672,9 @@ impl App {
                 true
             }
 
-            "/agents" => {
+            "// _agents_dup" => {
                 let parts: Vec<&str> = _args.splitn(2, ' ').collect();
-                let subcmd = parts.get(0).copied().unwrap_or("list");
+                let subcmd = parts.first().copied().unwrap_or("list");
                 let target = parts.get(1).copied().unwrap_or("").trim();
                 let mut registry = crate::agents::AgentRegistry::new();
                 let report_mgr = crate::reports::ReportManager::new();
@@ -5944,11 +5946,9 @@ impl App {
         msg = final_msg;
         // -------------------------------------------------
 
-        if is_first {
-            if let Some(ref brain) = self.brain {
-                let title = crate::app::generate_session_title(&msg);
-                let _ = brain.update_session_title(&self.session_id, &title);
-            }
+        if is_first && let Some(ref brain) = self.brain {
+            let title = crate::app::generate_session_title(&msg);
+            let _ = brain.update_session_title(&self.session_id, &title);
         }
 
         if let Some(ref brain) = self.brain {
@@ -6278,10 +6278,10 @@ impl App {
                                                 "[APPROVAL] Auto-denied (session policy): {} — {}",
                                                 tc.function.name, reason
                                             ));
-                                            if let Some(id) = &patch_id {
-                                                if let Some(p) = self.workflow.get_patch_mut(id) {
-                                                    p.status = crate::task::PatchStatus::Discarded;
-                                                }
+                                            if let Some(id) = &patch_id
+                                                && let Some(p) = self.workflow.get_patch_mut(id)
+                                            {
+                                                p.status = crate::task::PatchStatus::Discarded;
                                             }
                                             self.history.push(Message {
                                                 role: "tool".to_string(),
@@ -6564,7 +6564,7 @@ impl App {
                 "[SKILLS] Execution '{}' completed successfully.",
                 session.execution.execution_id
             ));
-            let mut runner = crate::skill_runner::SkillRunner::new(&self.paths.data_dir);
+            let runner = crate::skill_runner::SkillRunner::new(&self.paths.data_dir);
             session.execution.status = crate::skill_runner::SkillExecutionStatus::Completed;
             let _ = runner.save_execution(&session.execution);
             return;
@@ -6573,11 +6573,11 @@ impl App {
         let step_idx = session.execution.current_step;
         // ensure we don't go out of bounds
         if step_idx >= session.steps.len() {
-            self.push_log(format!(
-                "[SKILLS] Execution step index out of bounds. Marking complete."
-            ));
+            self.push_log(
+                "[SKILLS] Execution step index out of bounds. Marking complete.".to_string(),
+            );
             session.execution.status = crate::skill_runner::SkillExecutionStatus::Completed;
-            let mut runner = crate::skill_runner::SkillRunner::new(&self.paths.data_dir);
+            let runner = crate::skill_runner::SkillRunner::new(&self.paths.data_dir);
             let _ = runner.save_execution(&session.execution);
             return;
         }
@@ -6603,7 +6603,7 @@ impl App {
         // Advance the execution state
         session.execution.current_step += 1;
 
-        let mut runner = crate::skill_runner::SkillRunner::new(&self.paths.data_dir);
+        let runner = crate::skill_runner::SkillRunner::new(&self.paths.data_dir);
         let _ = runner.save_execution(&session.execution);
 
         // Put session back, waiting for user next if there are more steps
