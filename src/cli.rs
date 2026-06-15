@@ -4462,6 +4462,45 @@ fn handle_browser_command(
         "plan" => {
             println!("{}", generate_browser_plan_text());
         }
+        "capabilities" => {
+            use crate::capability_registry::BrowserActionKind;
+            println!("=======================================================");
+            println!("🐐 GOAT Browser Capabilities (Phase 11.1 Planning)");
+            println!("=======================================================");
+            println!("Status: Models registered. Execution is NOT IMPLEMENTED YET.\n");
+            let kinds = vec![
+                BrowserActionKind::Navigate,
+                BrowserActionKind::ExtractText,
+                BrowserActionKind::ExtractLinks,
+                BrowserActionKind::ExtractTables,
+                BrowserActionKind::Screenshot,
+                BrowserActionKind::SavePdf,
+                BrowserActionKind::DownloadFile,
+                BrowserActionKind::Click,
+                BrowserActionKind::Fill,
+                BrowserActionKind::SubmitForm,
+                BrowserActionKind::UploadFile,
+                BrowserActionKind::Scroll,
+                BrowserActionKind::MonitorPage,
+            ];
+
+            println!(
+                "{:<18} | {:<10} | {:<15}",
+                "Action Kind", "Risk Level", "Approval Required"
+            );
+            println!("{:-<18}-|-{:-<10}-|-{:-<15}", "", "", "");
+            for k in kinds {
+                println!(
+                    "{:<18?} | {:<10} | {}",
+                    k,
+                    k.default_risk_level(),
+                    k.requires_approval()
+                );
+            }
+            println!(
+                "\nCritical Risk: Payment/Checkout, Credential Automation, CAPTCHA Bypass (Blocked by default)"
+            );
+        }
         "workflows" => {
             let list = manager.list_workflows()?;
             println!("Browser Workflows ({}):", list.len());

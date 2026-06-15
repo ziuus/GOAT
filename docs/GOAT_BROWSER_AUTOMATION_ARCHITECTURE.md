@@ -25,11 +25,18 @@ Browser automation introduces vast new attack vectors and privacy concerns. GOAT
 - **Audit Logging:** Every URL visited, button clicked, and screenshot taken is securely appended to `~/.local/share/goat/tool-audit.log`.
 
 ## 4. Capability Model & Metadata
-Browser actions will integrate as specialized tools within the `ExtensionRegistry` or native `CommandRegistry`.
+Browser actions will integrate as specialized tools within the `ExtensionRegistry` or native `CommandRegistry`. The Phase 11.1 implementation introduced structural metadata models without execution logic.
+
+### Core Models
+- **`BrowserActionKind`**: Represents the canonical action (Navigate, Click, Fill, ExtractText, Screenshot, etc.) independent of backend driver.
+- **`BrowserCapability`**: Extends `ToolCapability` for specific UI interactions.
+- **`BrowserSessionSpec`**: Orchestrates multi-tab research memory state.
+- **`BrowserTabSpec`**: Defines an isolated window context.
+- **`BrowserArtifactSpec`**: Manages exports like PNG/PDF/JSON.
 
 ### Action Models
 
-1. **Navigation Action (`browser_navigate`)**
+1. **Navigation Action (`BrowserActionKind::Navigate`)**
    - **Risk:** LOW
    - **Approval:** None (unless domain is explicitly blocklisted).
    - **Description:** Navigates the current tab to a specified URL.

@@ -22,6 +22,7 @@ pub enum CapabilityType {
     Skill,
     ValidationRecipe,
     NativeTool,
+    BrowserAction,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -247,5 +248,162 @@ impl CapabilityRegistry {
         }
 
         Ok(findings)
+    }
+}
+
+// ── Phase 11.1: Browser Capability Models ────────────────────────────────────
+
+/// Defines the category of browser action, independent of execution mechanism.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum BrowserActionKind {
+    Navigate,
+    ExtractText,
+    ExtractLinks,
+    ExtractTables,
+    Screenshot,
+    SavePdf,
+    DownloadFile,
+    Click,
+    Fill,
+    SubmitForm,
+    UploadFile,
+    Scroll,
+    MonitorPage,
+}
+
+impl BrowserActionKind {
+    /// Returns the deterministic default risk level for an action kind.
+    pub fn default_risk_level(&self) -> crate::approval::RiskLevel {
+        match self {
+            Self::ExtractText | Self::ExtractLinks | Self::ExtractTables | Self::Scroll => {
+                crate::approval::RiskLevel::Low
+            }
+            Self::Navigate | Self::Screenshot | Self::SavePdf => crate::approval::RiskLevel::Medium,
+            Self::DownloadFile
+            | Self::Click
+            | Self::Fill
+            | Self::UploadFile
+            | Self::SubmitForm
+            | Self::MonitorPage => crate::approval::RiskLevel::High,
+        }
+    }
+
+    /// Determines if this action kind intrinsically requires explicit ApprovalGate consent.
+    pub fn requires_approval(&self) -> bool {
+        match self {
+            Self::ExtractText | Self::ExtractLinks | Self::ExtractTables | Self::Scroll => false,
+            Self::Navigate => false, // low risk context-dependent, default false
+            Self::Screenshot | Self::SavePdf => false, // mostly safe unless authenticated
+            Self::DownloadFile
+            | Self::Click
+            | Self::Fill
+            | Self::UploadFile
+            | Self::SubmitForm
+            | Self::MonitorPage => true,
+        }
+    }
+}
+
+/// A fully specified metadata model for a browser capability.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BrowserCapability {
+    pub id: String,
+    pub kind: BrowserActionKind,
+    pub target_domain: Option<String>,
+    pub description: String,
+    pub risk_level: crate::approval::RiskLevel,
+    pub requires_approval: bool,
+    pub approval_reason: Option<String>,
+    pub input_schema: Option<serde_json::Value>,
+    pub output_artifact: Option<String>,
+    pub redaction_policy: Option<String>,
+    pub audit_category: String,
+    pub discovered_at: String,
+}
+
+/// Metadata model for managing a multi-tab browser session.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BrowserSessionSpec {
+    pub session_id: String,
+    pub persist_storage: bool,
+    pub tabs: Vec<BrowserTabSpec>,
+}
+
+/// Metadata model for a single browser tab.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BrowserTabSpec {
+    pub tab_id: String,
+    pub current_url: String,
+    pub title: String,
+}
+
+/// Artifact definition for exports like PDF or Screenshots.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BrowserArtifactSpec {
+    pub path: String,
+    pub artifact_type: String, // "png", "pdf", "json"
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::approval::RiskLevel;
+
+    #[test]
+    fn test_browser_action_risk_levels() {
+        assert_eq!(
+            BrowserActionKind::Navigate.default_risk_level(),
+            RiskLevel::Medium
+        );
+        assert_eq!(
+            BrowserActionKind::ExtractText.default_risk_level(),
+            RiskLevel::Low
+        );
+        assert_eq!(
+            BrowserActionKind::Click.default_risk_level(),
+            RiskLevel::High
+        );
+        assert_eq!(
+            BrowserActionKind::SubmitForm.default_risk_level(),
+            RiskLevel::High
+        );
+    }
+
+    #[test]
+    fn test_browser_action_approval() {
+        assert!(!BrowserActionKind::ExtractText.requires_approval());
+        assert!(!BrowserActionKind::Navigate.requires_approval()); // navigate itself is false, click is true
+        assert!(BrowserActionKind::Click.requires_approval());
+        assert!(BrowserActionKind::Fill.requires_approval());
+        assert!(BrowserActionKind::SubmitForm.requires_approval());
+        assert!(BrowserActionKind::UploadFile.requires_approval());
+    }
+
+    #[test]
+    fn test_browser_capability_serialization() {
+        let cap = BrowserCapability {
+            id: "ext:browser:click".to_string(),
+            kind: BrowserActionKind::Click,
+            target_domain: None,
+            description: "Click a button".to_string(),
+            risk_level: RiskLevel::High,
+            requires_approval: true,
+            approval_reason: Some("Mutates state".to_string()),
+            input_schema: None,
+            output_artifact: None,
+            redaction_policy: None,
+            audit_category: "browser_action".to_string(),
+            discovered_at: "2026-06-15".to_string(),
+        };
+
+        let serialized = serde_json::to_string(&cap).unwrap();
+        assert!(serialized.contains("browser_action"));
+        assert!(serialized.contains("ext:browser:click"));
+
+        let deserialized: BrowserCapability = serde_json::from_str(&serialized).unwrap();
+        assert_eq!(deserialized.id, cap.id);
+        assert_eq!(deserialized.risk_level, RiskLevel::High);
+        assert!(deserialized.requires_approval);
     }
 }

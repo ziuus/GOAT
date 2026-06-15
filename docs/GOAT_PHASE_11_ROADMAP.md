@@ -4,6 +4,7 @@ This document breaks down the implementation plan for Phase 11, moving from safe
 
 ## 11.1 Browser Capability Registry Models
 - **Goal:** Define the Rust types and traits for browser actions (Navigate, Click, Fill, Extract) in the core `capability_registry.rs`.
+- **Status:** Models registered (`BrowserActionKind`, `BrowserCapability`, `BrowserSessionSpec`, `BrowserTabSpec`, `BrowserArtifactSpec`). Execution is NOT IMPLEMENTED YET.
 - **Dependencies:** None.
 - **Risks:** Scope creep into execution logic before models are solidified.
 

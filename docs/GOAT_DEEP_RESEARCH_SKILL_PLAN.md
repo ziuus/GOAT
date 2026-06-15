@@ -4,7 +4,7 @@ This document outlines the specialized skills planned for the Phase 11 deep rese
 
 ## 1. Deep Research
 - **Goal:** Traverse an initial query through multiple search engine result pages, opening links, reading documentation, and synthesizing a comprehensive report.
-- **Required Browser Capabilities:** `browser_navigate`, `browser_extract`.
+- **Required Browser Capabilities:** `BrowserActionKind::Navigate`, `BrowserActionKind::ExtractText`, `BrowserActionKind::ExtractLinks`.
 - **Approvals:** None (read-only navigation).
 - **Output:** Comprehensive markdown report placed in `~/.local/share/goat/reports`.
 - **Safety:** Automatically blocklisted from clicking ads or submitting "contact us" forms.

@@ -391,6 +391,14 @@ impl CapabilityRuntimeAdapter {
                             .to_string(),
                 });
             }
+            CapabilityType::BrowserAction => {
+                checks.push(PrepareCheck {
+                    label: "Browser Action".to_string(),
+                    passed: false,
+                    message: "Browser actions are registered but NOT IMPLEMENTED YET.".to_string(),
+                });
+                safe = false;
+            }
         }
 
         // Check 4: risk level
@@ -573,6 +581,24 @@ impl CapabilityRuntimeAdapter {
                     "Native tools are managed by the GOAT ToolRegistry, not the extension runtime."
                         .to_string(),
                 ));
+            }
+            CapabilityType::BrowserAction => {
+                let msg = "Browser actions are registered but execution is NOT IMPLEMENTED YET."
+                    .to_string();
+                self.log_invocation(InvocationRecord {
+                    timestamp: now_secs(),
+                    capability_id: id.to_string(),
+                    capability_name: cap.name.clone(),
+                    source: format!("{:?}", cap.source),
+                    extension_id: prep.source_extension.clone(),
+                    action_requested: "invoke".to_string(),
+                    risk_level: cap.risk_level.clone(),
+                    approval_required: true,
+                    approval_result: Some("blocked_unimplemented".to_string()),
+                    execution_result: Some("blocked".to_string()),
+                    error: Some(msg.clone()),
+                });
+                return Ok(CapabilityStatus::Blocked(msg));
             }
         };
 
