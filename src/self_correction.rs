@@ -227,3 +227,96 @@ impl SelfCorrectionManager {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    #[test]
+    fn test_summarize_rust_compile_error() {
+        let log = r#"
+   Compiling goat v0.1.0 (/path)
+error[E0425]: cannot find value `foo` in this scope
+  --> src/main.rs:10:5
+   |
+10 |     foo();
+   |     ^^^ not found in this scope
+"#;
+        let summary = SelfCorrectionManager::summarize_failure("cargo build", Some(101), log);
+        assert_eq!(summary.failed_phase, "build");
+        assert_eq!(summary.likely_language, "Rust");
+        assert!(summary.suspected_files.contains(&"src/main.rs".to_string()));
+        assert!(summary.top_error_lines.contains("error[E0425]"));
+        assert!(summary.appears_patch_related);
+    }
+
+    #[test]
+    fn test_summarize_python_traceback() {
+        let log = r#"
+Traceback (most recent call last):
+  File "/app/src/main.py", line 42, in <module>
+    main()
+  File "/app/src/main.py", line 10, in main
+    1 / 0
+ZeroDivisionError: division by zero
+"#;
+        let summary = SelfCorrectionManager::summarize_failure("pytest", Some(1), log);
+        assert_eq!(summary.failed_phase, "test");
+        assert_eq!(summary.likely_language, "Python");
+        assert!(
+            summary
+                .suspected_files
+                .contains(&"/app/src/main.py".to_string())
+        );
+        assert!(summary.top_error_lines.contains("ZeroDivisionError"));
+    }
+
+    #[test]
+    fn test_summarize_node_error() {
+        let log = r#"
+Failed to compile.
+
+src/App.tsx:10:5 - error TS2304: Cannot find name 'foo'.
+"#;
+        let summary = SelfCorrectionManager::summarize_failure("npm run build", Some(1), log);
+        assert_eq!(summary.failed_phase, "build");
+        assert_eq!(summary.likely_language, "Node");
+        assert!(summary.suspected_files.contains(&"src/App.tsx".to_string()));
+    }
+
+    #[test]
+    fn test_large_log_truncation() {
+        let mut log = String::new();
+        for _ in 0..600_000 {
+            log.push_str("a");
+        }
+        let summary = SelfCorrectionManager::summarize_failure("cargo test", Some(1), &log);
+        // It should successfully process without panicking
+        assert_eq!(summary.failed_phase, "test");
+    }
+
+    #[test]
+    fn test_protected_file_blocked() {
+        let log = r#"
+error: failed to select a version for the requirement
+  --> Cargo.lock:10
+"#;
+        let mgr = SelfCorrectionManager::new();
+        let res = mgr.generate_correction_context(None, "cargo build", log, PathBuf::from("."));
+        assert!(res.is_err());
+        assert!(res.unwrap_err().contains("blocked"));
+    }
+
+    #[test]
+    fn test_huge_log_blocked() {
+        let mut log = String::new();
+        for _ in 0..5_000_001 {
+            log.push_str("a");
+        }
+        let mgr = SelfCorrectionManager::new();
+        let res = mgr.generate_correction_context(None, "cargo test", &log, PathBuf::from("."));
+        assert!(res.is_err());
+        assert!(res.unwrap_err().contains("too large"));
+    }
+}

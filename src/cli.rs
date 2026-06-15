@@ -262,6 +262,9 @@ pub enum Command {
         /// From validation ID
         #[arg(long = "from-validation")]
         from_validation: Option<String>,
+        /// From raw log file
+        #[arg(long)]
+        log: Option<String>,
     },
 
     /// Mission Control workspace operations.
@@ -1814,11 +1817,9 @@ Run `goat <command> --help` for details on any command.
         Command::Fix {
             action,
             from_validation,
+            log,
         } => {
-            println!(
-                "Fix command not yet implemented. Action: {}, Validation: {:?}",
-                action, from_validation
-            );
+            handle_fix_command(paths, action, from_validation, log)?;
             Ok(true)
         }
     }
@@ -1826,6 +1827,92 @@ Run `goat <command> --help` for details on any command.
 
 // ── sessions command ──────────────────────────────────────────────────────────
 
+fn handle_fix_command(
+    paths: &crate::paths::GoatPaths,
+    action: &str,
+    from_validation: &Option<String>,
+    log: &Option<String>,
+) -> anyhow::Result<()> {
+    use crate::self_correction::SelfCorrectionManager;
+    use std::fs;
+
+    if action != "propose" && action != "analyze" {
+        println!("Unknown action: {}", action);
+        return Ok(());
+    }
+
+    let manager = SelfCorrectionManager::new();
+
+    let (log_content, command, project_path, val_id) = if let Some(id) = from_validation {
+        let val_mgr = crate::validation::ValidationManager::new();
+        let results = val_mgr.list_validations()?;
+        if let Some(val) = results.iter().find(|v| v.validation_id == *id) {
+            let log_path = val.full_log_path.clone().unwrap_or_else(|| {
+                paths
+                    .data_dir
+                    .join("validation-logs")
+                    .join(format!("{}.log", id))
+            });
+            if !log_path.exists() {
+                anyhow::bail!("Log file not found: {}", log_path.display());
+            }
+            let content = fs::read_to_string(&log_path)?;
+            (
+                content,
+                val.command.clone(),
+                val.working_directory.clone(),
+                Some(id.clone()),
+            )
+        } else {
+            anyhow::bail!("Validation ID not found: {}", id);
+        }
+    } else if let Some(log_path) = log {
+        let p = std::path::PathBuf::from(log_path);
+        if !p.exists() {
+            anyhow::bail!("Log file not found: {}", p.display());
+        }
+        let content = fs::read_to_string(&p)?;
+        (
+            content,
+            "unknown command".to_string(),
+            std::env::current_dir()?,
+            None,
+        )
+    } else {
+        anyhow::bail!("Must provide either --from-validation <id> or --log <path>");
+    };
+
+    println!("Analyzing failure for command: {}", command);
+
+    match manager.generate_correction_context(val_id, &command, &log_content, project_path) {
+        Ok(ctx) => {
+            println!("--- Correction Context ---");
+            println!(
+                "Failed Phase: {:?}",
+                ctx.failure_summary.lines().next().unwrap_or("")
+            );
+            println!("Suspected Files: {:?}", ctx.suspected_files);
+
+            if action == "analyze" {
+                println!("\nAnalysis complete. No patch proposal generated.");
+                return Ok(());
+            }
+
+            println!(
+                "\nAction: To propose a patch, GOAT would normally hand this context to the Builder Agent."
+            );
+            println!("(Auto-apply is DISABLED by Phase 10.4 constraints).");
+            println!("Manual review required.");
+        }
+        Err(e) => {
+            println!("\n[BLOCKED] {}", e);
+        }
+    }
+
+    Ok(())
+}
+
+// ── sessions command ──────────────────────────────────────────────────────────
 fn handle_sessions_command(paths: &crate::paths::GoatPaths) -> anyhow::Result<()> {
     use anyhow::Context;
 
