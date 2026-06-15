@@ -1318,6 +1318,12 @@ impl App {
                 self.push_log("[HELP] Approval: y=approve  n=deny  a=always-allow  d=always-deny");
                 true
             }
+            "/fix" => {
+                self.push_log("[FIX] 🐐 GOAT SELF-CORRECTION (Phase 10.4)");
+                self.push_log("[FIX] To use self-correction, run `goat fix propose --from-validation <id>` from your normal terminal CLI.");
+                self.push_log("[FIX] Full TUI integration for /fix is planned for a later phase.");
+                true
+            }
             "/commands" | "/cmd" => {
                 let registry = CommandRegistry::build();
                 match _args {

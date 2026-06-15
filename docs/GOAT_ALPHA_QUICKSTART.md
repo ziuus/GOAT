@@ -77,3 +77,6 @@ goat tools invoke ext-skill-format
 * **Persistent Memory:** GOAT remembers project architecture decisions across sessions. You can query it via `goat memory search "how does auth work"`.
 
 Enjoy building with GOAT!
+
+## Migrating from other tools?
+Check out the [Migration Guide](GOAT_MIGRATION_GUIDE.md).
