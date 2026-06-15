@@ -4501,6 +4501,72 @@ fn handle_browser_command(
                 "\nCritical Risk: Payment/Checkout, Credential Automation, CAPTCHA Bypass (Blocked by default)"
             );
         }
+        "preflight" => {
+            use crate::browser_adapter::{BrowserSafetyDecision, preflight_check};
+            use crate::capability_registry::BrowserActionKind;
+
+            let kind_str = args.first().map(|s| s.as_str()).unwrap_or("");
+            let url = if args.len() > 1 {
+                if args[1] == "--url" && args.len() > 2 {
+                    Some(args[2].as_str())
+                } else if args[1] != "--url" {
+                    Some(args[1].as_str())
+                } else {
+                    None
+                }
+            } else {
+                None
+            };
+
+            let kind = match kind_str.to_lowercase().as_str() {
+                "navigate" => BrowserActionKind::Navigate,
+                "extract_text" | "extracttext" => BrowserActionKind::ExtractText,
+                "extract_links" | "extractlinks" => BrowserActionKind::ExtractLinks,
+                "extract_tables" | "extracttables" => BrowserActionKind::ExtractTables,
+                "screenshot" => BrowserActionKind::Screenshot,
+                "save_pdf" | "savepdf" => BrowserActionKind::SavePdf,
+                "download_file" | "downloadfile" => BrowserActionKind::DownloadFile,
+                "click" => BrowserActionKind::Click,
+                "fill" => BrowserActionKind::Fill,
+                "submit_form" | "submitform" => BrowserActionKind::SubmitForm,
+                "upload_file" | "uploadfile" => BrowserActionKind::UploadFile,
+                "scroll" => BrowserActionKind::Scroll,
+                "monitor_page" | "monitorpage" => BrowserActionKind::MonitorPage,
+                _ => {
+                    println!(
+                        "Error: Unsupported or missing action kind '{}'. Run 'goat browser capabilities' for a list.",
+                        kind_str
+                    );
+                    return Ok(());
+                }
+            };
+
+            let pf = preflight_check(&kind, url);
+
+            println!("=======================================================");
+            println!(" GOAT Browser Preflight (Phase 11.2) ");
+            println!("=======================================================");
+            println!("Action:      {:?}", kind);
+            println!("Target URL:  {}", url.unwrap_or("None"));
+            println!("Risk Level:  {:?}", pf.risk_level);
+
+            match pf.safety_decision {
+                BrowserSafetyDecision::Allowed => {
+                    println!("Decision:    ALLOWED (Execution not implemented yet)");
+                }
+                BrowserSafetyDecision::RequiresApproval(reason) => {
+                    println!("Decision:    REQUIRES APPROVAL");
+                    println!("Reason:      {}", reason);
+                }
+                BrowserSafetyDecision::Blocked(reason) => {
+                    println!("Decision:    BLOCKED");
+                    println!("Reason:      {}", reason);
+                }
+            }
+            if let Some(warning) = pf.warning {
+                println!("Warning:     {}", warning);
+            }
+        }
         "workflows" => {
             let list = manager.list_workflows()?;
             println!("Browser Workflows ({}):", list.len());

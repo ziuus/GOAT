@@ -34,7 +34,12 @@ Browser actions will integrate as specialized tools within the `ExtensionRegistr
 - **`BrowserTabSpec`**: Defines an isolated window context.
 - **`BrowserArtifactSpec`**: Manages exports like PNG/PDF/JSON.
 
-### Action Models
+### Execution Adapter Interface (Phase 11.2)
+The execution layer strictly uses the `BrowserAdapter` trait:
+- `plan_action(request) -> BrowserPreflightResult`
+- `execute_action(session, tab, request) -> BrowserActionResponse`
+
+**Crucial Constraint:** Currently, only `NullBrowserAdapter` exists. It supports capability planning and safety preflight (blocking login, CAPTCHA, payment flows). **No real browser execution exists yet.**
 
 1. **Navigation Action (`BrowserActionKind::Navigate`)**
    - **Risk:** LOW

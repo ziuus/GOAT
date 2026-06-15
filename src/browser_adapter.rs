@@ -320,3 +320,379 @@ impl BrowserProvider for ManualStubProvider {
         Ok("ManualStubProvider is healthy and active. (No real browser attached)".into())
     }
 }
+
+// ── Phase 11.2: Browser Adapter Interface & Models ──────────────────────────
+
+use crate::approval::RiskLevel;
+use crate::capability_registry::BrowserActionKind as RegBrowserActionKind;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub enum BrowserSafetyDecision {
+    Allowed,
+    RequiresApproval(String),
+    Blocked(String),
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BrowserPreflightResult {
+    pub risk_level: RiskLevel,
+    pub safety_decision: BrowserSafetyDecision,
+    pub warning: Option<String>,
+}
+
+pub fn preflight_check(action: &RegBrowserActionKind, url: Option<&str>) -> BrowserPreflightResult {
+    let risk = action.default_risk_level();
+
+    // Explicit safety blocklists
+    if let Some(target) = url {
+        let is_sensitive = target.contains("login")
+            || target.contains("signin")
+            || target.contains("auth")
+            || target.contains("checkout")
+            || target.contains("payment")
+            || target.contains("captcha");
+
+        if is_sensitive {
+            if target.contains("captcha") {
+                return BrowserPreflightResult {
+                    risk_level: RiskLevel::Critical,
+                    safety_decision: BrowserSafetyDecision::Blocked(
+                        "CAPTCHA bypass is strictly prohibited by safety policy.".into(),
+                    ),
+                    warning: None,
+                };
+            }
+            if target.contains("checkout") || target.contains("payment") {
+                return BrowserPreflightResult {
+                    risk_level: RiskLevel::Critical,
+                    safety_decision: BrowserSafetyDecision::Blocked(
+                        "Payment and checkout automation is blocked by safety policy.".into(),
+                    ),
+                    warning: None,
+                };
+            }
+            // For login/auth, block by default unless specifically allowed (which we don't support yet)
+            if matches!(
+                action,
+                RegBrowserActionKind::Fill
+                    | RegBrowserActionKind::SubmitForm
+                    | RegBrowserActionKind::Click
+            ) {
+                return BrowserPreflightResult {
+                    risk_level: RiskLevel::High,
+                    safety_decision: BrowserSafetyDecision::Blocked(
+                        "Credential and login automation is blocked by default.".into(),
+                    ),
+                    warning: None,
+                };
+            }
+        }
+    }
+
+    match action {
+        RegBrowserActionKind::MonitorPage => {
+            return BrowserPreflightResult {
+                risk_level: RiskLevel::Critical,
+                safety_decision: BrowserSafetyDecision::Blocked(
+                    "Hidden background monitoring is prohibited.".into(),
+                ),
+                warning: None,
+            };
+        }
+        RegBrowserActionKind::Screenshot | RegBrowserActionKind::ExtractText => {
+            return BrowserPreflightResult {
+                risk_level: risk,
+                safety_decision: BrowserSafetyDecision::Allowed,
+                warning: Some("Warning: Extractions may capture sensitive PII/credential data visible on screen.".into()),
+            };
+        }
+        RegBrowserActionKind::DownloadFile
+        | RegBrowserActionKind::UploadFile
+        | RegBrowserActionKind::SubmitForm
+        | RegBrowserActionKind::Fill
+        | RegBrowserActionKind::Click => {
+            return BrowserPreflightResult {
+                risk_level: risk,
+                safety_decision: BrowserSafetyDecision::RequiresApproval(format!(
+                    "{:?} requires explicit ApprovalGate consent.",
+                    action
+                )),
+                warning: None,
+            };
+        }
+        _ => {
+            if action.requires_approval() {
+                BrowserPreflightResult {
+                    risk_level: risk,
+                    safety_decision: BrowserSafetyDecision::RequiresApproval(format!(
+                        "{:?} requires explicit ApprovalGate consent.",
+                        action
+                    )),
+                    warning: None,
+                }
+            } else {
+                BrowserPreflightResult {
+                    risk_level: risk,
+                    safety_decision: BrowserSafetyDecision::Allowed,
+                    warning: None,
+                }
+            }
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BrowserActionRequest {
+    pub kind: RegBrowserActionKind,
+    pub target_url: Option<String>,
+    pub metadata: Option<serde_json::Value>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub enum BrowserExecutionStatus {
+    Planned,
+    RequiresApproval,
+    Blocked,
+    NotImplemented,
+    Failed,
+    Success,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BrowserActionResponse {
+    pub status: BrowserExecutionStatus,
+    pub output: Option<String>,
+    pub error: Option<String>,
+    pub artifact_path: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BrowserAdapterError(pub String);
+
+impl std::fmt::Display for BrowserAdapterError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "BrowserAdapterError: {}", self.0)
+    }
+}
+impl std::error::Error for BrowserAdapterError {}
+
+#[async_trait::async_trait]
+pub trait BrowserAdapter: Send + Sync {
+    fn name(&self) -> &str;
+    fn capabilities(&self) -> Vec<RegBrowserActionKind>;
+    async fn prepare_session(&self) -> Result<String, BrowserAdapterError>;
+    async fn open_tab(&self, session_id: &str) -> Result<String, BrowserAdapterError>;
+
+    async fn plan_action(
+        &self,
+        request: &BrowserActionRequest,
+    ) -> Result<BrowserPreflightResult, BrowserAdapterError> {
+        Ok(preflight_check(
+            &request.kind,
+            request.target_url.as_deref(),
+        ))
+    }
+
+    async fn execute_action(
+        &self,
+        _session_id: &str,
+        _tab_id: &str,
+        request: &BrowserActionRequest,
+    ) -> Result<BrowserActionResponse, BrowserAdapterError>;
+    async fn close_session(&self, session_id: &str) -> Result<(), BrowserAdapterError>;
+}
+
+/// A fail-closed implementation of BrowserAdapter for Phase 11.2 testing.
+pub struct NullBrowserAdapter;
+
+#[async_trait::async_trait]
+impl BrowserAdapter for NullBrowserAdapter {
+    fn name(&self) -> &str {
+        "NullBrowserAdapter"
+    }
+
+    fn capabilities(&self) -> Vec<RegBrowserActionKind> {
+        vec![]
+    }
+
+    async fn prepare_session(&self) -> Result<String, BrowserAdapterError> {
+        Ok("null_session".into())
+    }
+
+    async fn open_tab(&self, _session_id: &str) -> Result<String, BrowserAdapterError> {
+        Ok("null_tab".into())
+    }
+
+    async fn execute_action(
+        &self,
+        _session_id: &str,
+        _tab_id: &str,
+        request: &BrowserActionRequest,
+    ) -> Result<BrowserActionResponse, BrowserAdapterError> {
+        let preflight = self.plan_action(request).await?;
+
+        match preflight.safety_decision {
+            BrowserSafetyDecision::Blocked(reason) => {
+                return Ok(BrowserActionResponse {
+                    status: BrowserExecutionStatus::Blocked,
+                    output: None,
+                    error: Some(reason),
+                    artifact_path: None,
+                });
+            }
+            BrowserSafetyDecision::RequiresApproval(_) => {
+                // In a real adapter we might return RequiresApproval to trigger the gate,
+                // but NullAdapter doesn't execute anyway.
+            }
+            BrowserSafetyDecision::Allowed => {}
+        }
+
+        Ok(BrowserActionResponse {
+            status: BrowserExecutionStatus::NotImplemented,
+            output: None,
+            error: Some(
+                "NullBrowserAdapter supports planning only. Execution is NOT IMPLEMENTED.".into(),
+            ),
+            artifact_path: None,
+        })
+    }
+
+    async fn close_session(&self, _session_id: &str) -> Result<(), BrowserAdapterError> {
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::approval::RiskLevel;
+    use crate::capability_registry::BrowserActionKind;
+
+    #[tokio::test]
+    async fn test_null_browser_adapter_never_executes() {
+        let adapter = NullBrowserAdapter;
+        let request = BrowserActionRequest {
+            kind: BrowserActionKind::Navigate,
+            target_url: Some("https://example.com".to_string()),
+            metadata: None,
+        };
+
+        let response = adapter
+            .execute_action("sess_1", "tab_1", &request)
+            .await
+            .unwrap();
+        assert_eq!(response.status, BrowserExecutionStatus::NotImplemented);
+    }
+
+    #[test]
+    fn test_navigate_preflight() {
+        let result = preflight_check(&BrowserActionKind::Navigate, Some("https://example.com"));
+        assert_eq!(result.risk_level, RiskLevel::Medium);
+        assert!(matches!(
+            result.safety_decision,
+            BrowserSafetyDecision::Allowed
+        ));
+    }
+
+    #[test]
+    fn test_click_fill_submit_require_approval() {
+        let actions = [
+            BrowserActionKind::Click,
+            BrowserActionKind::Fill,
+            BrowserActionKind::SubmitForm,
+        ];
+        for action in actions {
+            let result = preflight_check(&action, Some("https://example.com/form"));
+            assert!(matches!(
+                result.safety_decision,
+                BrowserSafetyDecision::RequiresApproval(_)
+            ));
+        }
+    }
+
+    #[test]
+    fn test_login_automation_blocked() {
+        let result = preflight_check(&BrowserActionKind::Fill, Some("https://example.com/login"));
+        assert!(matches!(
+            result.safety_decision,
+            BrowserSafetyDecision::Blocked(_)
+        ));
+
+        let result2 = preflight_check(
+            &BrowserActionKind::SubmitForm,
+            Some("https://example.com/auth"),
+        );
+        assert!(matches!(
+            result2.safety_decision,
+            BrowserSafetyDecision::Blocked(_)
+        ));
+    }
+
+    #[test]
+    fn test_captcha_bypass_blocked() {
+        let result = preflight_check(
+            &BrowserActionKind::Click,
+            Some("https://example.com/verify-captcha"),
+        );
+        assert!(matches!(
+            result.safety_decision,
+            BrowserSafetyDecision::Blocked(_)
+        ));
+        assert_eq!(result.risk_level, RiskLevel::Critical);
+    }
+
+    #[test]
+    fn test_payment_checkout_blocked() {
+        let result = preflight_check(&BrowserActionKind::Fill, Some("https://shop.com/checkout"));
+        assert!(matches!(
+            result.safety_decision,
+            BrowserSafetyDecision::Blocked(_)
+        ));
+        assert_eq!(result.risk_level, RiskLevel::Critical);
+    }
+
+    #[test]
+    fn test_download_upload_require_approval() {
+        let result_dl = preflight_check(
+            &BrowserActionKind::DownloadFile,
+            Some("https://example.com/file.zip"),
+        );
+        assert!(matches!(
+            result_dl.safety_decision,
+            BrowserSafetyDecision::RequiresApproval(_)
+        ));
+
+        let result_ul = preflight_check(
+            &BrowserActionKind::UploadFile,
+            Some("https://example.com/upload"),
+        );
+        assert!(matches!(
+            result_ul.safety_decision,
+            BrowserSafetyDecision::RequiresApproval(_)
+        ));
+    }
+
+    #[test]
+    fn test_screenshot_warns_sensitive_content() {
+        let result = preflight_check(
+            &BrowserActionKind::Screenshot,
+            Some("https://example.com/dashboard"),
+        );
+        assert!(result.warning.is_some());
+        assert!(result.warning.unwrap().contains("PII"));
+        assert!(matches!(
+            result.safety_decision,
+            BrowserSafetyDecision::Allowed
+        ));
+    }
+
+    #[test]
+    fn test_monitor_page_blocked() {
+        let result = preflight_check(&BrowserActionKind::MonitorPage, Some("https://example.com"));
+        assert!(matches!(
+            result.safety_decision,
+            BrowserSafetyDecision::Blocked(_)
+        ));
+        assert_eq!(result.risk_level, RiskLevel::Critical);
+    }
+}

@@ -583,15 +583,47 @@ impl CapabilityRuntimeAdapter {
                 ));
             }
             CapabilityType::BrowserAction => {
-                let msg = "Browser actions are registered but execution is NOT IMPLEMENTED YET."
-                    .to_string();
+                use crate::browser_adapter::{
+                    BrowserActionRequest, BrowserAdapter, NullBrowserAdapter,
+                };
+                use crate::capability_registry::BrowserActionKind;
+
+                let action_kind = cap
+                    .metadata
+                    .get("kind")
+                    .and_then(|k| serde_json::from_value::<BrowserActionKind>(k.clone()).ok())
+                    .unwrap_or(BrowserActionKind::Navigate); // Fallback to avoid breaking
+
+                let target_url = None;
+
+                let adapter = NullBrowserAdapter;
+                let req = BrowserActionRequest {
+                    kind: action_kind.clone(),
+                    target_url,
+                    metadata: Some(cap.metadata.clone()),
+                };
+
+                let rt = tokio::runtime::Handle::current();
+                let preflight_res = rt.block_on(async { adapter.plan_action(&req).await });
+
+                let msg = match preflight_res {
+                    Ok(pf) => {
+                        match pf.safety_decision {
+                            crate::browser_adapter::BrowserSafetyDecision::Blocked(reason) => format!("Browser action BLOCKED by preflight: {}", reason),
+                            crate::browser_adapter::BrowserSafetyDecision::RequiresApproval(reason) => format!("Browser action REQUIRES APPROVAL: {}", reason),
+                            crate::browser_adapter::BrowserSafetyDecision::Allowed => "Browser action allowed by preflight, but execution is NOT IMPLEMENTED YET.".to_string(),
+                        }
+                    }
+                    Err(e) => format!("Browser action preflight failed: {}", e),
+                };
+
                 self.log_invocation(InvocationRecord {
                     timestamp: now_secs(),
                     capability_id: id.to_string(),
                     capability_name: cap.name.clone(),
                     source: format!("{:?}", cap.source),
                     extension_id: prep.source_extension.clone(),
-                    action_requested: "invoke".to_string(),
+                    action_requested: format!("invoke (kind: {:?})", action_kind),
                     risk_level: cap.risk_level.clone(),
                     approval_required: true,
                     approval_result: Some("blocked_unimplemented".to_string()),
