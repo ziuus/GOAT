@@ -103,9 +103,7 @@ impl SelfCorrectionManager {
         for line in log_content.lines() {
             let line = line.trim();
             if language == "Rust" {
-                if (line.starts_with("--> src/") || line.starts_with("--> tests/"))
-                    && let Some(path) = line.strip_prefix("--> ")
-                {
+                if let Some(path) = line.strip_prefix("--> ") {
                     let path_only = path.split(':').next().unwrap_or(path);
                     if !files.contains(&path_only.to_string()) {
                         files.push(path_only.to_string());
@@ -123,13 +121,13 @@ impl SelfCorrectionManager {
                     }
                 }
             } else if language == "Node"
-                && line.contains("src/")
-                && (line.contains(".ts") || line.contains(".js"))
+                && (line.contains("src/") || line.contains(".ts") || line.contains(".js"))
             {
                 // Simple heuristic
                 for word in line.split_whitespace() {
-                    if word.contains("src/") {
-                        let clean = word.replace(['(', ')', ':'], "");
+                    if word.contains("src/") || word.contains(".ts") || word.contains(".js") {
+                        let clean = word.replace(['(', ')'], "");
+                        let clean = clean.split(':').next().unwrap_or(&clean).to_string();
                         if !files.contains(&clean) {
                             files.push(clean);
                         }

@@ -1,42 +1,21 @@
-# GOAT Alpha Blockers Matrix
+# GOAT Alpha Blockers Review
 
-This document tracks blocking issues that must be resolved prior to the Alpha 1 and Public Alpha releases, categorized by severity based on our Migration Parity Audit.
+This document tracks blocking issues and missing features standing between the current release and a stable Alpha 2 or beyond.
 
-## Severity Classifications
-* **P0**: Must fix before Alpha 1 (internal testing).
-* **P1**: Should fix before Public Alpha.
-* **P2**: Can be documented as a known limitation.
-* **Later**: Post-alpha roadmap.
+## P0: Must Fix Before Alpha 2 RC
+- **Patch Checkpoint Atomicity**: Ensure that if a multi-file patch fails halfway, all touched files revert perfectly using the Git-based safety checkpoints.
+- **Extension Safety Audits**: Interactive prompt requires refinement when enabling extensions containing suspicious shell commands.
+- **TUI/CLI Routing**: Full loop closure for `goat fix propose` when triggered natively inside the TUI environment.
 
----
+## P1: Should Fix Before Alpha 2 RC
+- **Builder Agent State Resilience**: The `CorrectionContext` parsing logic occasionally drops stdout on poorly structured compiler errors. Need deterministic Rust/Python regex capture.
+- **Log Aggregation**: Currently `goat validate` dumps logs asynchronously; we need a cleaner synchronous stream for the user before summarizing.
 
-## Blockers
+## P2: Document & Defer
+- **Browser Automation Sandbox**: Too dangerous for Alpha 2. Users asking for automated playwright/puppeteer integration will be pointed to Phase 11.
+- **Cloud Remote Sync**: Syncing profiles/agents to a remote server is deferred. Local-only remains strictly enforced.
 
-### P0 (Must fix before Alpha 1)
-
-| Feature / Issue | Description | Mitigation / Next Step |
-| :--- | :--- | :--- |
-| **Command Discoverability** | With 40+ subcommands, `goat help` is overwhelming for new users migrating from simpler tools. | Improve `goat help` or `goat quickstart` to highlight the "golden path" (learn -> mission -> patch -> validate). |
-| **Onboarding Friction** | Users dropping into the TUI need to know what to do immediately. | Ensure `docs/GOAT_ALPHA_QUICKSTART.md` is clear and TUI greeting is helpful. |
-| **Tool Visibility** | Capabilities must be explicitly prepared before use. If users don't know this, GOAT will feel "broken". | Ensured by the `/tools` dashboard and `goat doctor alpha` (completed in Phase 9.4). |
-
-### P1 (Should fix before Public Alpha)
-
-| Feature / Issue | Description | Mitigation / Next Step |
-| :--- | :--- | :--- |
-| **Approval Fatigue** | Users migrating from Aider or Claude Code may find the constant `ApprovalGate` prompts annoying for low-risk actions. | Polish the `goat validate --auto-approve` flow and streamline TUI approval UX. |
-| **Broken Flows / Missing Examples** | Documentation for creating custom capabilities/skills might be sparse. | Add more detailed examples beyond the basics in `examples/capabilities/`. |
-
-### P2 (Documented Limitations)
-
-| Feature / Issue | Description | Mitigation / Next Step |
-| :--- | :--- | :--- |
-| **Lack of IDE Context** | GOAT operates in the terminal and doesn't read open files from VS Code/Cursor. | Document that GOAT relies on `repo-map` and project intelligence rather than active IDE editor state. |
-| **Subagent Debugging** | Diagnosing failures in nested subagents can be opaque. | Document the usage of `goat memory search` or logs to debug subagents. |
-
-### Later (Post-Alpha)
-
-| Feature / Issue | Description | Mitigation / Next Step |
-| :--- | :--- | :--- |
-| **Native IDE Extensions** | Full VS Code / IntelliJ integration. | Phase 10 / Roadmap item. |
-| **Advanced Capability Scheduling** | Cron-like autonomous capability execution. | Post-alpha roadmap. |
+## Later: Post-Alpha Roadmap
+- **Marketplace Integration**: Sharing extensions globally.
+- **Full IDE Extension Support**: VSCode/IntelliJ visual overlay for the GOAT engine.
+- **Multi-Agent Swarm Logic**: Deep concurrent problem solving with 3+ agents.

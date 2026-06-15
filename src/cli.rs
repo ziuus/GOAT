@@ -701,6 +701,12 @@ pub async fn handle_subcommand(
                     detail: "Run 'goat quickstart' or read docs/GOAT_ALPHA_QUICKSTART.md"
                         .to_string(),
                 });
+                checks.push(crate::paths::DoctorCheck {
+                    status: crate::paths::DoctorStatus::Info,
+                    label: "Alpha 2 RC".to_string(),
+                    detail: "Ready for Alpha 2? Review docs/GOAT_ALPHA_2_RC_CHECKLIST.md"
+                        .to_string(),
+                });
             }
             crate::paths::print_doctor_results(&checks);
             Ok(true)
@@ -4716,6 +4722,9 @@ COMMON JOURNEYS:
 
 Need Migration Help?
 Try: $ goat migrate-from <tool>  (e.g. claude-code, aider, cursor, cline)
+
+Maintainers:
+Run `scripts/release-dry-run-alpha2.sh` to verify RC readiness.
 ============================================================
 "#,
         version

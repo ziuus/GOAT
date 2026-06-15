@@ -1,28 +1,18 @@
-# GOAT Documentation
+# GOAT Documentation Index
 
-Welcome to the GOAT local-first agent OS documentation. Use this index to navigate the architecture, workflows, and operations of the system.
+Welcome to the GOAT documentation! This directory contains everything from onboarding guides to deep structural safety models.
 
-## 🚀 Getting Started
-* [Implementation Roadmap](GOAT_IMPLEMENTATION_ROADMAP.md) - High-level goals and phase tracking
-* [Feature Matrix](GOAT_FEATURE_MATRIX.md) - Honest status of all features
-* [Public Alpha Readiness](GOAT_PUBLIC_ALPHA_READINESS_AUDIT.md) - Current state of the Alpha release
-* [Known Limitations](GOAT_KNOWN_LIMITATIONS.md) - Honest constraints of the Alpha
-* [Manual QA Checklist](GOAT_ALPHA_MANUAL_QA_CHECKLIST.md) - Safety testing requirements
+## 🧭 Start Here
+- [Alpha Quickstart](GOAT_ALPHA_QUICKSTART.md) — The fastest way to get started with GOAT.
+- [Migration Guide](GOAT_MIGRATION_GUIDE.md) — Moving to GOAT from Aider, Cursor, or Claude Code.
+- [Migration Parity](GOAT_MIGRATION_PARITY.md) — Feature parity and deferred features.
 
-## 🛡️ Core Concepts
-* [Security Model](GOAT_SECURITY_MODEL.md) - Deep dive into ApprovalGate and local-first protections
-* [Agent Architecture](GOAT_AGENT_ARCHITECTURE.md) - How agents run, plan, and execute tasks
+## 🛡️ Safety Model & Determinism
+- [Patch Reliability](GOAT_PATCH_RELIABILITY.md) — How GOAT handles locking, checkpointing, and safe diff application.
+- [Self-Correction](GOAT_SELF_CORRECTION.md) — Deterministic log capture and compiler error summarization.
+- [Extension Audit](GOAT_EXTENSION_AUDIT.md) — How the Extension Registry ensures capability isolation and risk boundaries.
 
-## 🤖 Agents
-* [Prime Agents](GOAT_PRIME_AGENTS.md) - Overview of Cofounder, Researcher, Socializer, Designer, Operator, and Builder
-* [PromptForge Integration](GOAT_PROMPTFORGE_INTEGRATION.md) - Automated prompt refinement
-
-## 📂 Core Subsystems
-* [Report System](GOAT_REPORT_SYSTEM.md) - Structured markdown reporting
-* [Timeline System](GOAT_PROJECT_TIMELINE.md) - Chronological event histories
-
-## 🤝 Community
-* [Contributing](CONTRIBUTING.md) - Guidelines for helping out
-* [Code of Conduct](CODE_OF_CONDUCT.md)
-
-*Note: For the quickest way to get started, please see the root [README.md](../README.md).*
+## 🚀 Releases & Planning
+- [Alpha 2 Scope](GOAT_ALPHA_2_SCOPE.md) — Vision and deferred items for Alpha 2.
+- [Alpha 2 RC Checklist](GOAT_ALPHA_2_RC_CHECKLIST.md) — Pre-release readiness test requirements.
+- [Alpha Blockers](GOAT_ALPHA_BLOCKERS.md) — Ongoing tracking of structural blockers.
