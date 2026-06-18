@@ -1628,13 +1628,12 @@ fn render_header(f: &mut Frame, app: &App, area: Rect) {
                 .bg(COLOR_HEADER_BG)
                 .add_modifier(Modifier::BOLD),
         ),
-        Span::styled(
-            "                                                                                ",
-            Style::default().bg(COLOR_HEADER_BG),
-        ),
     ];
 
-    f.render_widget(Paragraph::new(Line::from(spans)), area);
+    f.render_widget(
+        Paragraph::new(Line::from(spans)).style(Style::default().bg(COLOR_HEADER_BG)),
+        area,
+    );
 }
 
 // ── Chat / Log panel ──────────────────────────────────────────────────────────
