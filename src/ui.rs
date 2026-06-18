@@ -128,9 +128,8 @@ fn render_focus_layout(f: &mut Frame, app: &App, area: Rect) {
 
     match app.active_view {
         ActiveView::Chat => {
-            // In focus mode, give chat a clean max-width centered column
-            let content_area = center_area(area, 120, 100);
-            render_log(f, app, content_area)
+            // Let it span the full width (margin already provides a premium frame)
+            render_log(f, app, area)
         }
         ActiveView::Logs => render_logs_view(f, app, area),
         ActiveView::CommandPalette | ActiveView::AgentSelector => {
@@ -1838,12 +1837,8 @@ fn render_input(f: &mut Frame, app: &App, area: Rect) {
             .add_modifier(Modifier::BOLD)
     };
 
-    // In focus layout on wide terminals, center the input box.
-    let input_area = if app.layout_mode == LayoutMode::Focus && area.width > 130 {
-        center_area(area, 120, area.height)
-    } else {
-        area
-    };
+    // Let input area span the full width naturally
+    let input_area = area;
 
     let title = format!(" {} • {} • Message ", mode_hint, profile_hint);
 
