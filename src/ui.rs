@@ -68,7 +68,6 @@ const COLOR_INPUT_ACTIVE: Color = Color::Rgb(90, 140, 220);
 pub fn render(f: &mut Frame, app: &App) {
     let rows = Layout::default()
         .direction(Direction::Vertical)
-        .margin(1) // Premium floating card effect
         .constraints([
             Constraint::Length(1), // header bar
             Constraint::Min(5),    // workspace panel
@@ -1674,9 +1673,8 @@ fn render_log(f: &mut Frame, app: &App, area: Rect) {
         Block::default()
             .title(scroll_hint)
             .title_style(Style::default().fg(Color::Rgb(90, 110, 165)))
-            .borders(Borders::TOP)
-            .border_type(BorderType::Rounded)
-            .border_style(border_style),
+            .borders(Borders::NONE)
+            .style(Style::default().bg(Color::Reset)),
     );
 
     f.render_widget(log_block, area);
@@ -1827,16 +1825,15 @@ fn render_input(f: &mut Frame, app: &App, area: Rect) {
         )
     };
 
-    let border_style = if app.input.is_empty() {
-        Style::default().fg(COLOR_INPUT_BORDER)
-    } else {
-        Style::default()
-            .fg(COLOR_INPUT_ACTIVE)
-            .add_modifier(Modifier::BOLD)
-    };
-
     // Let input area span the full width naturally
     let input_area = area;
+    
+    // Determine the background color for the input area
+    let bg_color = if app.input.is_empty() {
+        Color::Rgb(25, 30, 45) // Subtle dark blue-grey for idle
+    } else {
+        Color::Rgb(35, 45, 70) // Brighter when typing
+    };
 
     let title = format!(" {} • {} • Message ", mode_hint, profile_hint);
 
@@ -1846,9 +1843,8 @@ fn render_input(f: &mut Frame, app: &App, area: Rect) {
                 title,
                 Style::default().fg(Color::Rgb(80, 100, 170)),
             ))
-            .borders(Borders::TOP | Borders::BOTTOM)
-            .border_type(BorderType::Rounded)
-            .border_style(border_style),
+            .borders(Borders::NONE)
+            .style(Style::default().bg(bg_color)),
     );
     f.render_widget(input_block, input_area);
 
