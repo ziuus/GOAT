@@ -1555,20 +1555,20 @@ fn render_header(f: &mut Frame, app: &App, area: Rect) {
     let skill_tag = match &app.active_skill {
         Some(s) => {
             let short = if s.len() > 10 { &s[..10] } else { s.as_str() };
-            format!(" │ 🎯 {}", short)
+            format!(" • 🎯 {}", short)
         }
         None => String::new(),
     };
 
     let mcp_tag = if app.mcp_server_count > 0 {
-        format!(" │ MCP:{}", app.mcp_server_count)
+        format!(" • MCP:{}", app.mcp_server_count)
     } else {
         String::new()
     };
 
     let mode_str = match app.workflow.mode {
-        crate::task::AgentMode::Plan => " │ 📝 PLAN",
-        crate::task::AgentMode::Act => " │ ⚡ ACT",
+        crate::task::AgentMode::Plan => " • 📝 PLAN",
+        crate::task::AgentMode::Act => " • ⚡ ACT",
     };
 
     let task_tag = if let Some(task) = &app.workflow.active_task {
@@ -1581,7 +1581,7 @@ fn render_header(f: &mut Frame, app: &App, area: Rect) {
             crate::task::TaskStatus::Failed => "Failed",
             crate::task::TaskStatus::Completed => "Done",
         };
-        format!(" │ T: {}", status)
+        format!(" • T: {}", status)
     } else {
         String::new()
     };
@@ -1631,7 +1631,8 @@ fn render_header(f: &mut Frame, app: &App, area: Rect) {
     ];
 
     f.render_widget(
-        Paragraph::new(Line::from(spans)).style(Style::default().bg(COLOR_HEADER_BG)),
+        Paragraph::new(Line::from(spans))
+            .block(Block::default().style(Style::default().bg(COLOR_HEADER_BG))),
         area,
     );
 }
@@ -1653,7 +1654,7 @@ fn render_log(f: &mut Frame, app: &App, area: Rect) {
 
     let scroll_hint = if app.log_scroll > 0 {
         format!(
-            " Chat  [↑↓ PgUp/PgDn scroll │ End=bottom │ {} above] ",
+            " Chat  [↑↓ PgUp/PgDn scroll • End=bottom • {} above] ",
             app.log_scroll
         )
     } else {
@@ -1673,9 +1674,8 @@ fn render_log(f: &mut Frame, app: &App, area: Rect) {
         Block::default()
             .title(scroll_hint)
             .title_style(Style::default().fg(Color::Rgb(90, 110, 165)))
-            .borders(Borders::ALL)
+            .borders(Borders::TOP)
             .border_type(BorderType::Rounded)
-            .padding(Padding::new(1, 1, 0, 0))
             .border_style(border_style),
     );
 
@@ -1785,9 +1785,8 @@ fn render_input(f: &mut Frame, app: &App, area: Rect) {
                         .fg(Color::Rgb(255, 160, 50))
                         .add_modifier(Modifier::BOLD),
                 ))
-                .borders(Borders::ALL)
+                .borders(Borders::TOP | Borders::BOTTOM)
                 .border_type(BorderType::Rounded)
-                .padding(Padding::new(1, 1, 0, 0))
                 .border_style(
                     Style::default()
                         .fg(Color::Rgb(255, 120, 30))
@@ -1847,9 +1846,8 @@ fn render_input(f: &mut Frame, app: &App, area: Rect) {
                 title,
                 Style::default().fg(Color::Rgb(80, 100, 170)),
             ))
-            .borders(Borders::ALL)
+            .borders(Borders::TOP | Borders::BOTTOM)
             .border_type(BorderType::Rounded)
-            .padding(Padding::new(1, 1, 0, 0))
             .border_style(border_style),
     );
     f.render_widget(input_block, input_area);
