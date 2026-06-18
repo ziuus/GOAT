@@ -4,7 +4,7 @@ use ratatui::{
     layout::{Alignment, Constraint, Direction, Layout, Rect},
     style::{Color, Modifier, Style},
     text::{Line, Span},
-    widgets::{Block, Borders, Clear, Paragraph, Wrap},
+    widgets::{Block, Borders, BorderType, Clear, Padding, Paragraph, Wrap},
 };
 
 /// Current GOAT version shown in the header.
@@ -68,6 +68,7 @@ const COLOR_INPUT_ACTIVE: Color = Color::Rgb(90, 140, 220);
 pub fn render(f: &mut Frame, app: &App) {
     let rows = Layout::default()
         .direction(Direction::Vertical)
+        .margin(1) // Premium floating card effect
         .constraints([
             Constraint::Length(1), // header bar
             Constraint::Min(5),    // workspace panel
@@ -1586,7 +1587,7 @@ fn render_header(f: &mut Frame, app: &App, area: Rect) {
         String::new()
     };
 
-    let layout_tag = format!(" │ 📐 {}", app.layout_mode.label());
+    let layout_tag = format!(" • 📐 {}", app.layout_mode.label());
 
     let spans = vec![
         Span::styled(
@@ -1597,14 +1598,14 @@ fn render_header(f: &mut Frame, app: &App, area: Rect) {
                 .add_modifier(Modifier::BOLD),
         ),
         Span::styled(
-            format!("v{} │ Local-first Agent OS", GOAT_VERSION),
+            format!("v{} • Local-first Agent OS", GOAT_VERSION),
             Style::default()
                 .fg(Color::Rgb(80, 95, 140))
                 .bg(COLOR_HEADER_BG),
         ),
         Span::styled(
             format!(
-                " │ {} │ {}{}{}{}{}{}",
+                " • {} • {}{}{}{}{}{}",
                 app.active_profile,
                 app.provider_label,
                 mcp_tag,
@@ -1616,7 +1617,7 @@ fn render_header(f: &mut Frame, app: &App, area: Rect) {
             Style::default().fg(COLOR_HEADER_FG).bg(COLOR_HEADER_BG),
         ),
         Span::styled(
-            " │ ",
+            " • ",
             Style::default()
                 .fg(Color::Rgb(50, 65, 105))
                 .bg(COLOR_HEADER_BG),
@@ -1658,7 +1659,7 @@ fn render_log(f: &mut Frame, app: &App, area: Rect) {
             app.log_scroll
         )
     } else {
-        " Chat  [↑↓ scroll │ / for commands │ Tab=autocomplete] ".to_string()
+        " Chat  [↑↓ scroll • / for commands • Tab=autocomplete] ".to_string()
     };
 
     // Panel border pulses amber when approval is pending.
@@ -1675,6 +1676,8 @@ fn render_log(f: &mut Frame, app: &App, area: Rect) {
             .title(scroll_hint)
             .title_style(Style::default().fg(Color::Rgb(90, 110, 165)))
             .borders(Borders::ALL)
+            .border_type(BorderType::Rounded)
+            .padding(Padding::new(1, 1, 0, 0))
             .border_style(border_style),
     );
 
@@ -1785,6 +1788,8 @@ fn render_input(f: &mut Frame, app: &App, area: Rect) {
                         .add_modifier(Modifier::BOLD),
                 ))
                 .borders(Borders::ALL)
+                .border_type(BorderType::Rounded)
+                .padding(Padding::new(1, 1, 0, 0))
                 .border_style(
                     Style::default()
                         .fg(Color::Rgb(255, 120, 30))
@@ -1800,7 +1805,7 @@ fn render_input(f: &mut Frame, app: &App, area: Rect) {
         AppStatus::Thinking => "  🧠 GOAT is thinking…",
         AppStatus::ToolRunning(_) => "  ⚙  Running tool…",
         AppStatus::Error(_) => "  Error — type a new message or /status",
-        _ => "  Ask GOAT anything…  (/ for commands · Tab=complete · ↑=history)",
+        _ => "  Ask GOAT anything…  (/ for commands • Tab=complete • ↑=history)",
     };
 
     // Mode hint displayed in title
@@ -1840,7 +1845,7 @@ fn render_input(f: &mut Frame, app: &App, area: Rect) {
         area
     };
 
-    let title = format!(" {} │ {} │ Message ", mode_hint, profile_hint);
+    let title = format!(" {} • {} • Message ", mode_hint, profile_hint);
 
     let input_block = Paragraph::new(Line::from(display_text)).block(
         Block::default()
@@ -1849,6 +1854,8 @@ fn render_input(f: &mut Frame, app: &App, area: Rect) {
                 Style::default().fg(Color::Rgb(80, 100, 170)),
             ))
             .borders(Borders::ALL)
+            .border_type(BorderType::Rounded)
+            .padding(Padding::new(1, 1, 0, 0))
             .border_style(border_style),
     );
     f.render_widget(input_block, input_area);
