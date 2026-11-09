@@ -20,6 +20,10 @@
   ![ApprovalGate](https://img.shields.io/badge/Security-ApprovalGate-brightgreen)
 </div>
 
+> Building this in the open — if it saves you time, a star helps others find it.
+> Found a bug, or have an idea? [Open an issue](https://github.com/ziuus/GOAT/issues).
+> Still alpha — bug reports and safety-model ideas especially welcome.
+
 ---
 
 ## 🚀 Quick Start (Golden Path)
