@@ -686,10 +686,10 @@ impl Config {
     /// Read the legacy OpenCode/freellmapi fallback API key if present.
     /// Returns `None` if the source file does not exist or contains no key.
     pub fn get_fallback_api_key() -> Option<(String, String)> {
-        let mut path = dirs::home_dir()?;
-        path.push(".config");
-        path.push("opencode");
-        path.push("opencode.json");
+        let path = crate::paths::GoatPaths::config_root()
+            .ok()?
+            .join("opencode")
+            .join("opencode.json");
 
         if let Ok(content) = fs::read_to_string(&path)
             && let Ok(json) = serde_json::from_str::<serde_json::Value>(&content)

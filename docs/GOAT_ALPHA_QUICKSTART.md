@@ -19,6 +19,24 @@ goat --version
 goat doctor alpha
 ```
 
+### Separate local profile (Linux)
+
+To keep GOAT's local configuration and data apart from your normal profile, set **both** XDG paths for each invocation. From a shell in the source checkout after building:
+
+```bash
+profile="$HOME/goat-portable"
+goat_portable() {
+    XDG_CONFIG_HOME="$profile/config" XDG_DATA_HOME="$profile/data" ./target/release/goat "$@"
+}
+
+goat_portable config-path
+goat_portable data-path
+goat_portable memory add --scope system --text "Example local memory"
+goat_portable memory search "Example local memory"
+```
+
+These inspection and manual memory commands run locally without an LLM request. Use the same XDG paths when reopening the profile. This is a separate storage location, not a security sandbox: provider environment variables and any configuration in the selected profile still apply. A standalone `--config` override does not isolate the data directory. Stop GOAT before making a backup, and keep backed-up configuration and memory private.
+
 ## 2. Learn a Project
 
 GOAT relies on an intelligent repository map instead of just sending all files to an LLM. When entering a new workspace:
