@@ -101,6 +101,10 @@ impl MissionControlManager {
     pub fn new() -> Self {
         let home = dirs::home_dir().unwrap_or_else(|| PathBuf::from("."));
         let missions_dir = home.join(".local/share/goat/missions");
+        #[cfg(target_os = "linux")]
+        let missions_dir = crate::paths::GoatPaths::resolve()
+            .map(|paths| paths.data_dir.join("missions"))
+            .unwrap_or(missions_dir);
 
         let manager = Self {
             missions_dir,
@@ -132,14 +136,20 @@ impl MissionControlManager {
         }
     }
 
-    fn save_mission(&self, mission: &Mission) {
-        self.ensure_dir();
+    fn save_mission(&self, mission: &Mission) -> anyhow::Result<()> {
+        use anyhow::Context;
+        fs::create_dir_all(&self.missions_dir).context("create missions directory")?;
         let path = self
             .missions_dir
             .join(format!("{}.json", mission.mission_id));
-        if let Ok(content) = serde_json::to_string_pretty(mission) {
-            let _ = fs::write(path, content);
+        let temp = self.missions_dir.join(format!(".{}.tmp", Uuid::new_v4()));
+        let content = serde_json::to_string_pretty(mission)?;
+        // Publish a complete JSON file, not a partially written mission.
+        let result = fs::write(&temp, content).and_then(|_| fs::rename(&temp, &path));
+        if result.is_err() {
+            let _ = fs::remove_file(&temp);
         }
+        result.context("persist mission")
     }
 
     pub fn get_missions(&self) -> Vec<Mission> {
@@ -174,10 +184,30 @@ impl MissionControlManager {
         let mut missions_map = self.missions.lock().unwrap();
         missions_map.insert(mission.mission_id.clone(), mission.clone());
         drop(missions_map);
-        self.save_mission(mission);
+        if let Err(err) = self.save_mission(mission) {
+            tracing::warn!("could not persist mission: {err}");
+        }
     }
 
     pub fn plan_goal(&self, req: &MissionPlanReq) -> Mission {
+        let mission = self.build_plan(req);
+        self.update_mission(&mission);
+        mission
+    }
+
+    /// Plan and persist without starting agents or running any plan steps.
+    /// The CLI must not claim success if the local store cannot be written.
+    pub fn plan_goal_checked(&self, req: &MissionPlanReq) -> anyhow::Result<Mission> {
+        let mission = self.build_plan(req);
+        self.save_mission(&mission)?;
+        self.missions
+            .lock()
+            .unwrap()
+            .insert(mission.mission_id.clone(), mission.clone());
+        Ok(mission)
+    }
+
+    fn build_plan(&self, req: &MissionPlanReq) -> Mission {
         let goal_lower = req.goal.to_lowercase();
 
         let mission_type = if goal_lower.contains("fix")
@@ -602,7 +632,7 @@ impl MissionControlManager {
             ));
         }
 
-        let mission = Mission {
+        Mission {
             mission_id,
             title,
             raw_goal: req.goal.clone(),
@@ -618,14 +648,6 @@ impl MissionControlManager {
             notes,
             risks: vec!["Auto-generated plans may miss domain-specific nuances.".to_string()],
             next_actions: vec!["Review the plan and click 'Start Mission' when ready.".to_string()],
-        };
-
-        let mut missions_map = self.missions.lock().unwrap();
-        missions_map.insert(mission.mission_id.clone(), mission.clone());
-        drop(missions_map);
-
-        self.save_mission(&mission);
-
-        mission
+        }
     }
 }

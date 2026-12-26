@@ -270,7 +270,7 @@ pub enum Command {
     /// Mission Control workspace operations.
     #[command(name = "mission")]
     Mission {
-        /// Action to perform: plan, status.
+        /// Action: plan <goal> (aliases: create, new), or status.
         #[arg(default_value = "status")]
         action: String,
         /// Additional arguments depending on action
@@ -1041,40 +1041,50 @@ pub async fn handle_subcommand(
             Ok(true)
         }
         Command::Mission { action, args } => {
-            let mc = crate::mission_control::MissionControlManager::new();
-            if action == "plan" && !args.is_empty() {
-                let goal = args.join(" ");
-                let req = crate::mission_control::MissionPlanReq {
-                    goal,
-                    project_id: None,
-                    constraints: None,
-                };
-                let plan = mc.plan_goal(&req);
-                println!(
-                    "Created Mission: {} (Type: {:?})",
-                    plan.title, plan.mission_type
-                );
-                for step in plan.plan_steps {
+            match action.as_str() {
+                "plan" | "create" | "new" => {
+                    let goal = args.join(" ");
+                    if goal.trim().is_empty() {
+                        anyhow::bail!("Missing goal. Usage: goat mission plan \"<goal>\"");
+                    }
+                    let mc = crate::mission_control::MissionControlManager::new();
+                    let req = crate::mission_control::MissionPlanReq {
+                        goal,
+                        project_id: None,
+                        constraints: None,
+                    };
+                    let plan = mc.plan_goal_checked(&req)?;
                     println!(
-                        "  - [{}] {} (Agent: {:?})",
-                        step.status, step.title, step.assigned_agent
+                        "Created Mission: {} (Type: {:?})",
+                        plan.title, plan.mission_type
                     );
+                    println!("  ID: {}", plan.mission_id);
+                    for step in plan.plan_steps {
+                        println!(
+                            "  - [{}] {} (Agent: {:?})",
+                            step.status, step.title, step.assigned_agent
+                        );
+                    }
+                    println!("Plan saved locally. No agents or steps have been started.");
                 }
-            } else {
-                let missions = mc.get_missions();
-                if let Some(m) = missions.first() {
-                    println!("Active Mission: {} ({:?})", m.title, m.status);
-                    println!("  Goal: {}", m.raw_goal);
-                    println!("  Progress: {}%", m.progress);
-                } else {
-                    println!(
-                        "No active missions found. Run `goat mission plan \"<goal>\"` to plan one."
-                    );
+                "status" if args.is_empty() => {
+                    let mc = crate::mission_control::MissionControlManager::new();
+                    let missions = mc.get_missions();
+                    if let Some(m) = missions.first() {
+                        println!("Active Mission: {} ({:?})", m.title, m.status);
+                        println!("  ID: {}", m.mission_id);
+                        println!("  Goal: {}", m.raw_goal);
+                        println!("  Progress: {}%", m.progress);
+                    } else {
+                        println!(
+                            "No active missions found. Run `goat mission plan \"<goal>\"` to plan one."
+                        );
+                    }
                 }
+                _ => anyhow::bail!(
+                    "Unknown mission command or extra arguments. Use goat mission plan \"<goal>\" or goat mission status."
+                ),
             }
-            println!(
-                "\nView the full Mission Control workspace at http://127.0.0.1:3000/mission-control"
-            );
             Ok(true)
         }
         Command::Learn { path } => {
@@ -4832,7 +4842,7 @@ GOAT requires explicit approvals for high-risk actions. No commands or file chan
 
 ✨ GOLDEN PATH WORKFLOW ✨
 1. goat learn .
-2. goat mission create "build my feature"
+2. goat mission plan "build my feature"
 3. goat patch propose
 4. goat validate
 
@@ -4841,7 +4851,7 @@ $ goat doctor alpha
 
 COMMON JOURNEYS:
 • Learn project:         $ goat learn .
-• Create mission:        $ goat mission create "<prompt>"
+• Plan a mission:        $ goat mission plan "<goal>"
 • Inspect tools:         $ goat tools list
 • Propose/review patch:  $ goat patch propose
 • Run validation:        $ goat validate
@@ -4896,7 +4906,7 @@ PROJECTS:
   project        Manage project settings and structure
 
 MISSIONS:
-  mission        Create, list, and resume missions
+  mission        Plan a local mission or show its status
 
 PATCHES/CHECKPOINTS:
   patch          Generate, review, and apply code changes
