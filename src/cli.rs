@@ -549,6 +549,14 @@ pub enum Command {
         action: String,
     },
 
+    /// Export or restore local structured memory and mission records (Linux).
+    #[cfg(target_os = "linux")]
+    #[command(name = "snapshot")]
+    Snapshot {
+        #[command(subcommand)]
+        action: crate::profile_snapshot::SnapshotCommand,
+    },
+
     /// Print a quickstart guide for Alpha 1.
     #[command(name = "quickstart")]
     Quickstart,
@@ -588,6 +596,12 @@ pub async fn handle_subcommand(
 
         Command::DbPath => {
             println!("{}", paths.db_file.display());
+            Ok(true)
+        }
+
+        #[cfg(target_os = "linux")]
+        Command::Snapshot { action } => {
+            crate::profile_snapshot::handle(action, paths)?;
             Ok(true)
         }
 

@@ -43,6 +43,8 @@ pub mod models;
 pub mod onboarding;
 pub mod patch_manager;
 pub mod paths;
+#[cfg(target_os = "linux")]
+pub mod profile_snapshot;
 pub mod project;
 pub mod project_intelligence;
 pub mod project_profiles;
@@ -123,6 +125,14 @@ async fn main() -> Result<()> {
     }
     if let Some(db) = &cli.db {
         goat_paths = goat_paths.with_db(db.clone());
+    }
+
+    // Snapshot operations are deliberately local. They do not load or create
+    // provider configuration, initialize logging, or start the agent runtime.
+    #[cfg(target_os = "linux")]
+    if let Some(cli::Command::Snapshot { action }) = &cli.command {
+        profile_snapshot::handle(action, &goat_paths)?;
+        return Ok(());
     }
 
     // Ensure data and log directories exist before we try to write logs.
