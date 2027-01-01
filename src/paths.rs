@@ -50,21 +50,29 @@ pub struct GoatPaths {
 }
 
 impl GoatPaths {
+    /// Return the shared config root. On Linux this honors XDG_CONFIG_HOME.
+    /// Keep the existing home-relative config location on other platforms.
+    pub(crate) fn config_root() -> Result<PathBuf> {
+        #[cfg(target_os = "linux")]
+        if let Some(root) = dirs::config_dir() {
+            return Ok(root);
+        }
+
+        let home = dirs::home_dir().ok_or_else(|| anyhow!("cannot determine home directory"))?;
+        Ok(home.join(".config"))
+    }
+
     /// Resolve default platform paths.
     ///
-    /// Uses XDG conventions on Linux/macOS:
-    /// - config: `~/.config/goat/goat.toml`
-    /// - data:   `~/.local/share/goat/`
-    /// - db:     `~/.local/share/goat/goat.db`
-    /// - logs:   `~/.local/share/goat/logs/` (or `./logs` fallback)
+    /// On Linux, both XDG_CONFIG_HOME and XDG_DATA_HOME are respected:
+    /// - config: `~/.config/goat/goat.toml` by default
+    /// - data:   `~/.local/share/goat/` by default
+    /// - db:     `<data_dir>/goat.db`
+    /// - logs:   `<data_dir>/logs/` (or `./logs` fallback)
     pub fn resolve() -> Result<Self> {
         let home = dirs::home_dir().ok_or_else(|| anyhow!("cannot determine home directory"))?;
 
-        let config_file = {
-            let mut p = home.clone();
-            p.extend([".config", "goat", "goat.toml"]);
-            p
-        };
+        let config_file = Self::config_root()?.join("goat").join("goat.toml");
 
         let data_dir = dirs::data_dir().map(|d| d.join("goat")).unwrap_or_else(|| {
             // Fallback: ~/.local/share/goat
@@ -116,6 +124,12 @@ impl GoatPaths {
 
     /// Override specific paths from CLI flags.
     pub fn with_config(mut self, path: PathBuf) -> Self {
+        let config_dir = path.parent().unwrap_or(Path::new(""));
+        self.skills_dir = config_dir.join("skills");
+        self.skill_packs_dir = config_dir.join("skill-packs");
+        self.mcp_json_file = config_dir.join("mcp.json");
+        self.mcp_toml_file = config_dir.join("mcp.toml");
+        self.tool_catalog_file = config_dir.join("tool-catalog.toml");
         self.config_file = path;
         self
     }
@@ -126,9 +140,17 @@ impl GoatPaths {
     }
 
     pub fn with_data_dir(mut self, dir: PathBuf) -> Self {
-        let db = dir.join("goat.db");
+        self.db_file = dir.join("goat.db");
+        self.log_dir = dir.join("logs");
+        self.brain_dir = dir.join("brain");
+        self.user_file = dir.join("USER.md");
+        self.memory_file = dir.join("MEMORY.md");
+        self.tool_audit_log_file = dir.join("tool-audit.log");
+        self.subagent_audit_log_file = dir.join("subagent-audit.log");
+        self.external_agent_audit_log_file = dir.join("external-agent-audit.log");
+        self.brain_index_dir = dir.join("brain-index");
+        self.runtime_dir = dir.join("runtime");
         self.data_dir = dir;
-        self.db_file = db;
         self
     }
 
@@ -1014,6 +1036,34 @@ mod tests {
         let custom = PathBuf::from("/tmp/custom.toml");
         let p2 = p.with_config(custom.clone());
         assert_eq!(p2.config_file, custom);
+        let dir = custom.parent().unwrap();
+        assert_eq!(p2.skills_dir, dir.join("skills"));
+        assert_eq!(p2.skill_packs_dir, dir.join("skill-packs"));
+        assert_eq!(p2.mcp_json_file, dir.join("mcp.json"));
+        assert_eq!(p2.mcp_toml_file, dir.join("mcp.toml"));
+        assert_eq!(p2.tool_catalog_file, dir.join("tool-catalog.toml"));
+    }
+
+    #[test]
+    fn test_with_data_dir_rebases_all_data_paths() {
+        let dir = PathBuf::from("/tmp/goat-portable-profile");
+        let p = GoatPaths::resolve().unwrap().with_data_dir(dir.clone());
+
+        assert_eq!(p.data_dir, dir);
+        for (path, relative) in [
+            (&p.db_file, "goat.db"),
+            (&p.log_dir, "logs"),
+            (&p.brain_dir, "brain"),
+            (&p.user_file, "USER.md"),
+            (&p.memory_file, "MEMORY.md"),
+            (&p.tool_audit_log_file, "tool-audit.log"),
+            (&p.subagent_audit_log_file, "subagent-audit.log"),
+            (&p.external_agent_audit_log_file, "external-agent-audit.log"),
+            (&p.brain_index_dir, "brain-index"),
+            (&p.runtime_dir, "runtime"),
+        ] {
+            assert_eq!(path, &dir.join(relative));
+        }
     }
 
     #[cfg(unix)]
