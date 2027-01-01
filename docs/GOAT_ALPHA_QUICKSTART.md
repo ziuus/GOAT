@@ -51,7 +51,10 @@ This parses the AST and builds a local-first graph of your code structure.
 Missions track ongoing objectives and help subagents stay focused.
 ```bash
 goat mission plan "Refactor the database adapter to use connection pooling"
+goat mission status
 ```
+
+Planning is deterministic and local; it saves a plan with pending steps, rather than starting agents. On Linux, mission plans use the same XDG data directory as the portable profile.
 
 ## 4. Launching the TUI (Optional but Recommended)
 

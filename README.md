@@ -43,8 +43,9 @@ cargo build --release --bin goat
 # 4. Learn your current project (builds AST-aware repo map)
 ./target/release/goat learn .
 
-# 5. Plan a new mission
-./target/release/goat mission new
+# 5. Create and inspect a local plan (does not start agents)
+./target/release/goat mission plan "Document project setup"
+./target/release/goat mission status
 
 # 6. View available capabilities & MCP tools
 ./target/release/goat tools list

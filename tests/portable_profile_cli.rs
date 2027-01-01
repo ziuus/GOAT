@@ -2,10 +2,10 @@
 
 use std::fs;
 use std::path::Path;
-use std::process::Command;
+use std::process::{Command, Output};
 
-fn goat(home: &Path, profile: &Path, args: &[&str]) -> String {
-    let output = Command::new(env!("CARGO_BIN_EXE_goat"))
+fn goat_output(home: &Path, profile: &Path, args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_goat"))
         .env_clear()
         .env("HOME", home)
         .env("XDG_CONFIG_HOME", profile.join("config"))
@@ -13,7 +13,11 @@ fn goat(home: &Path, profile: &Path, args: &[&str]) -> String {
         .current_dir(home)
         .args(args)
         .output()
-        .expect("run compiled GOAT");
+        .expect("run compiled GOAT")
+}
+
+fn goat(home: &Path, profile: &Path, args: &[&str]) -> String {
+    let output = goat_output(home, profile, args);
     assert!(
         output.status.success(),
         "GOAT command {:?} failed: {}",
@@ -75,4 +79,73 @@ fn isolated_linux_profiles_keep_memory_across_processes() {
     assert!(goat(&home, &first, &["memory", "show", id]).contains(message));
     assert_eq!(fs::read_to_string(&legacy).unwrap(), sentinel);
     assert!(!home.join(".local/share/goat").exists());
+}
+
+#[test]
+fn mission_cli_plans_locally_and_reopens_in_the_same_profile() {
+    let tmp = tempfile::tempdir().unwrap();
+    let home = tmp.path().join("synthetic-home");
+    let first = tmp.path().join("profile-a");
+    let second = tmp.path().join("profile-b");
+    fs::create_dir_all(&home).unwrap();
+    let mission_dir = first.join("data/goat/missions");
+
+    for args in [
+        vec!["mission", "plan"],
+        vec!["mission", "new", " "],
+        vec!["mission", "unsupported"],
+        vec!["mission", "status", "Extra"],
+    ] {
+        let invalid = goat_output(&home, &first, &args);
+        assert!(!invalid.status.success(), "{args:?}");
+        assert!(!String::from_utf8_lossy(&invalid.stdout).contains("Created Mission"));
+        assert!(!mission_dir.exists());
+    }
+
+    let goal = "Document fixture blue triangle setup";
+    let result = goat(&home, &first, &["mission", "plan", goal]);
+    assert!(result.contains("Created Mission"));
+    assert!(result.contains("No agents or steps have been started"));
+    let entries: Vec<_> = fs::read_dir(&mission_dir).unwrap().collect();
+    assert_eq!(entries.len(), 1);
+    let path = entries.into_iter().next().unwrap().unwrap().path();
+    let record: serde_json::Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
+    assert_eq!(record["raw_goal"], goal);
+    assert_eq!(record["status"], "planned");
+    assert_eq!(record["progress"], 0);
+    let steps = record["plan_steps"].as_array().unwrap();
+    assert!(!steps.is_empty());
+    assert!(steps.iter().all(|step| step["status"] == "pending"));
+
+    let status = goat(&home, &first, &["mission", "status"]);
+    assert!(status.contains(goal));
+    assert!(status.contains("Progress: 0%"));
+    assert!(goat(&home, &second, &["mission", "status"]).contains("No active missions"));
+    assert!(!home.join(".local/share/goat/missions").exists());
+
+    for alias in ["create", "new"] {
+        let created = goat(&home, &first, &["mission", alias, "Fixture alias goal"]);
+        assert!(created.contains("Created Mission"));
+    }
+    assert_eq!(fs::read_dir(&mission_dir).unwrap().count(), 3);
+}
+
+#[test]
+fn mission_cli_reports_persistence_failure_without_claiming_success() {
+    let tmp = tempfile::tempdir().unwrap();
+    let home = tmp.path().join("synthetic-home");
+    let profile = tmp.path().join("profile");
+    fs::create_dir_all(&home).unwrap();
+    let blocked = profile.join("data/goat/missions");
+    fs::create_dir_all(blocked.parent().unwrap()).unwrap();
+    fs::write(&blocked, "fixture blocker").unwrap();
+    let output = goat_output(
+        &home,
+        &profile,
+        &["mission", "plan", "Fixture blocked mission store"],
+    );
+    assert!(!output.status.success());
+    assert!(!String::from_utf8_lossy(&output.stdout).contains("Created Mission"));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("create missions directory"));
+    assert_eq!(fs::read_to_string(blocked).unwrap(), "fixture blocker");
 }
