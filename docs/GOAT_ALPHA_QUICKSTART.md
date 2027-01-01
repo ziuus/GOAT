@@ -37,6 +37,20 @@ goat_portable memory search "Example local memory"
 
 These inspection and manual memory commands run locally without an LLM request. Use the same XDG paths when reopening the profile. This is a separate storage location, not a security sandbox: provider environment variables and any configuration in the selected profile still apply. A standalone `--config` override does not isolate the data directory. Stop GOAT before making a backup, and keep backed-up configuration and memory private.
 
+### Export or restore selected local state (Linux)
+
+Stop GOAT and any daemon using the selected profile before taking a snapshot. From the same source checkout and with the `goat_portable` function above:
+
+```bash
+goat_portable snapshot export "$HOME/goat-state.json"
+mkdir -p "$HOME/goat-restores"
+goat_portable snapshot restore "$HOME/goat-state.json" "$HOME/goat-restores"
+```
+
+The export refuses an existing output path. Restore prints the path of a **new** portable profile, never overwriting an existing one. Set `profile` to the printed path before reopening it with `goat_portable`.
+
+The versioned snapshot includes only structured memories and JSON mission records, up to 16 MiB and 10,000 records. It excludes configuration and credentials files, databases, raw chat and narrative memory files, logs, scheduled jobs, and tools. Running missions and unrecognized or corrupt records are refused. It checks for recognizable credentials, but is not a general secret scrubber: the contents remain private. This is a selective transfer, not a full backup or migration of GOAT or Dot.
+
 ## 2. Learn a Project
 
 GOAT relies on an intelligent repository map instead of just sending all files to an LLM. When entering a new workspace:
